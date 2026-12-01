@@ -7,6 +7,7 @@
   <div class="col-auto"><label class="form-label small mb-0">To</label>{{ form.end }}</div>
   <div class="col-auto"><button class="btn btn-warning">Show</button></div>
   {% if start %}
+  <div class="col-auto"><a class="btn btn-success" href="{% url 'sales_excel' 'range' %}?start={{ start|date:'Y-m-d' }}&end={{ end|date:'Y-m-d' }}"><i class="bi bi-file-earmark-excel"></i> Excel</a></div>
   <div class="col-auto"><a class="btn btn-outline-secondary" href="{% url 'sales_csv' %}?start={{ start|date:'Y-m-d' }}&end={{ end|date:'Y-m-d' }}"><i class="bi bi-download"></i> Sales CSV</a></div>
   <div class="col-auto"><button type="button" class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer"></i> Print</button></div>
   {% endif %}

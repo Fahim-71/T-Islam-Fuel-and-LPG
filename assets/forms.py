@@ -3,6 +3,8 @@ from django.utils import timezone
 
 from station.forms import BootstrapMixin, date_input
 
+from hr.models import Employee
+
 from .models import Asset, Document, MaintenanceLog
 
 
@@ -34,6 +36,11 @@ class DocumentForm(BootstrapMixin, forms.ModelForm):
         model = Document
         fields = ["title", "category", "reference_no", "issued_by", "issue_date", "expiry_date", "file", "asset", "employee", "notes"]
         widgets = {"issue_date": date_input(), "expiry_date": date_input()}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["asset"].queryset = Asset.objects.all()  # this station's records only
+        self.fields["employee"].queryset = Employee.objects.all()
 
     def clean(self):
         data = super().clean()

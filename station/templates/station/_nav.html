@@ -1,11 +1,23 @@
+{% if switchable_stations %}
+<form method="post" action="{% url 'station_switch' %}" class="mb-3">{% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <label class="small text-secondary mb-1"><i class="bi bi-geo-alt"></i> Working on</label>
+  <select name="station" class="form-select form-select-sm" onchange="this.form.submit()">
+    {% for s in switchable_stations %}<option value="{{ s.pk }}" {% if s.pk == station.pk %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+  </select>
+</form>
+{% endif %}
 <ul class="nav flex-column" data-nav>
   <li class="nav-item"><a class="nav-link" href="{% url 'dashboard' %}"><i class="bi bi-speedometer2"></i> Dashboard</a></li>
   <li class="nav-item"><a class="nav-link" href="{% url 'about' %}"><i class="bi bi-geo-alt"></i> Our station</a></li>
+  {% if multi_station %}<li class="nav-item"><a class="nav-link" href="{% url 'station_overview' %}"><i class="bi bi-diagram-3"></i> All stations</a></li>{% endif %}
 
   <div class="section">Sales</div>
   <li class="nav-item"><a class="nav-link" href="{% url 'sale_create' %}"><i class="bi bi-plus-circle"></i> New sale</a></li>
   <li class="nav-item"><a class="nav-link" href="{% url 'sale_list' %}"><i class="bi bi-receipt"></i> All sales</a></li>
   <li class="nav-item"><a class="nav-link" href="{% url 'customer_list' %}"><i class="bi bi-people"></i> Customers</a></li>
+  <li class="nav-item"><a class="nav-link" href="{% url 'shift_list' %}"><i class="bi bi-person-workspace"></i> Shifts</a></li>
+  <li class="nav-item"><a class="nav-link" href="{% url 'meters' %}"><i class="bi bi-speedometer"></i> Dispenser meters</a></li>
 
   <div class="section">Inventory</div>
   <li class="nav-item"><a class="nav-link" href="{% url 'stock' %}"><i class="bi bi-droplet-half"></i> Tanks &amp; stock</a></li>
@@ -36,6 +48,11 @@
   <li class="nav-item"><a class="nav-link" href="{% url 'report' %}"><i class="bi bi-file-earmark-text"></i> Custom report</a></li>
   <li class="nav-item"><a class="nav-link" href="{% url 'expense_list' %}"><i class="bi bi-wallet2"></i> Expenses</a></li>
   <li class="nav-item"><a class="nav-link" href="{% url 'insights' %}"><i class="bi bi-stars"></i> AI insights</a></li>
+  <li class="nav-item"><a class="nav-link" href="{% url 'sms_log' %}"><i class="bi bi-chat-text"></i> SMS messages</a></li>
+  {% endif %}
+  {% if user.is_superuser %}
+  <div class="section">Owner</div>
+  <li class="nav-item"><a class="nav-link" href="{% url 'station_list' %}"><i class="bi bi-buildings"></i> Stations &amp; access</a></li>
   {% endif %}
 </ul>
 <hr class="border-secondary">

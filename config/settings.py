@@ -1,4 +1,5 @@
 import os
+from decimal import Decimal
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -31,11 +32,15 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "rest_framework",
+    "rest_framework.authtoken",
     "station",
     "supply",
     "hr",
     "assets",
     "insights",
+    "notify",
+    "api",
 ]
 
 MIDDLEWARE = [
@@ -44,6 +49,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "station.middleware.StationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -130,7 +136,56 @@ STATION_ADDRESS = os.environ.get("STATION_ADDRESS", "")
 STATION_PHONE = os.environ.get("STATION_PHONE", "")
 STATION_MAP_QUERY = os.environ.get("STATION_MAP_QUERY", "")
 STATION_MAP_LINK = os.environ.get("STATION_MAP_LINK", "")
+STATION_BIN = os.environ.get("STATION_BIN", "")  # VAT registration number printed on receipts
+
+# --- VAT and discounts ---
+# True: shelf prices already include VAT (usual for pump prices), so VAT is shown as part of the total.
+# False: VAT is added on top of the price.
+PRICES_INCLUDE_VAT = os.environ.get("PRICES_INCLUDE_VAT", "1") == "1"
+# A cashier may give a discount of up to this % of a sale; managers have no limit (up to the sale amount).
+CASHIER_MAX_DISCOUNT_PERCENT = int(os.environ.get("CASHIER_MAX_DISCOUNT_PERCENT", "3"))
+
+# --- Shifts and pump meters ---
+REQUIRE_OPEN_SHIFT = os.environ.get("REQUIRE_OPEN_SHIFT", "0") == "1"  # block sales while no shift is open
+# A pump meter and the recorded sales may differ by this much before the difference is flagged:
+METER_TOLERANCE_PERCENT = Decimal(os.environ.get("METER_TOLERANCE_PERCENT", "0.5"))
+METER_TOLERANCE_LITRES = Decimal(os.environ.get("METER_TOLERANCE_LITRES", "3"))
+
+# --- SMS (see notify/) ---
+SMS_BACKEND = os.environ.get("SMS_BACKEND", "console")  # "console" only records messages; "http" calls your gateway
+SMS_HTTP_URL = os.environ.get("SMS_HTTP_URL", "")
+SMS_HTTP_METHOD = os.environ.get("SMS_HTTP_METHOD", "POST")
+# JSON object of request fields; {to} {message} {key} {sender} are filled in. Check your provider's documentation.
+SMS_HTTP_PARAMS = os.environ.get("SMS_HTTP_PARAMS", '{"api_key": "{key}", "to": "{to}", "message": "{message}", "sender_id": "{sender}"}')
+SMS_HTTP_SUCCESS_TEXT = os.environ.get("SMS_HTTP_SUCCESS_TEXT", "")  # if set, the reply must contain this text
+SMS_API_KEY = os.environ.get("SMS_API_KEY", "")
+SMS_SENDER_ID = os.environ.get("SMS_SENDER_ID", "")
+SMS_ALERT_NUMBERS = [n.strip() for n in os.environ.get("SMS_ALERT_NUMBERS", "").split(",") if n.strip()]  # managers' phones
+SMS_ON_CREDIT_SALE = os.environ.get("SMS_ON_CREDIT_SALE", "1") == "1"
+SMS_ON_PAYMENT = os.environ.get("SMS_ON_PAYMENT", "1") == "1"
+SMS_ON_LOW_STOCK = os.environ.get("SMS_ON_LOW_STOCK", "1") == "1"
+
+# --- Receipt printer (ESC/POS thermal printer on the network) ---
+RECEIPT_PRINTER_HOST = os.environ.get("RECEIPT_PRINTER_HOST", "")
+RECEIPT_PRINTER_PORT = int(os.environ.get("RECEIPT_PRINTER_PORT", "9100"))
+RECEIPT_WIDTH = int(os.environ.get("RECEIPT_WIDTH", "42"))  # characters per line: 42 or 48 for 80 mm paper, 32 for 58 mm
 
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+
+
+# --- REST API (see api/) ---
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework.authentication.TokenAuthentication",
+        "rest_framework.authentication.SessionAuthentication",
+    ],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "PAGE_SIZE": 50,
+    "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.UserRateThrottle", "rest_framework.throttling.AnonRateThrottle"],
+    "DEFAULT_THROTTLE_RATES": {"user": "600/hour", "anon": "30/hour"},
+    # JSON only: the HTML "browsable API" would render forms after the station scope has ended.
+    "DEFAULT_RENDERER_CLASSES": ["api.renderers.JSONRenderer"],
+}

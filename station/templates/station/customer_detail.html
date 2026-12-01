@@ -6,6 +6,7 @@
   <div>
     {% if object.balance > 0 %}<a class="btn btn-success" href="{% url 'customer_pay' object.pk %}">Receive payment</a>{% endif %}
     <a class="btn btn-warning" href="{% url 'sale_create' %}?customer={{ object.pk }}">New sale</a>
+    {% if is_manager and object.balance > 0 and object.phone %}<form method="post" action="{% url 'sms_remind' object.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-outline-secondary" title="Text a payment reminder"><i class="bi bi-chat-text"></i> Remind</button></form>{% endif %}
     {% if is_manager %}<a class="btn btn-outline-secondary" href="{% url 'customer_update' object.pk %}">Edit</a>{% endif %}
   </div>
 </div>

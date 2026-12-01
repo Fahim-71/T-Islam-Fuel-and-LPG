@@ -4,34 +4,80 @@ Views and forms call these functions instead of touching tank levels or customer
 balances directly, so the rules (no negative stock, credit limits, void restores
 everything) are enforced in exactly one place.
 """
+import logging
 from decimal import Decimal
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
 from .models import (ZERO, Customer, CustomerPayment, PaymentMethod, PriceChange, Product,
-                     Pump, Purchase, Sale, StockAdjustment, Tank, money)
+                     Pump, Purchase, Sale, Shift, StockAdjustment, Tank, money)
+
+logger = logging.getLogger(__name__)
 
 
 def _lock(model, obj):
     return model.objects.select_for_update().get(pk=obj.pk)
 
 
+def _same_station(product, *others):
+    """Refuse to mix records from different stations (the caller should never be able to, but the money is at stake)."""
+    for obj in others:
+        if obj is not None and obj.station_id != product.station_id:
+            raise ValidationError(f"{obj} belongs to a different station.")
+
+
+def _open_shift():
+    return Shift.objects.filter(closed_at__isnull=True).first()
+
+
+def price_breakdown(subtotal, discount, vat_rate):
+    """Split a sale into (net, vat, total). With PRICES_INCLUDE_VAT the shelf price already contains VAT."""
+    net = subtotal - discount
+    rate = Decimal(vat_rate)
+    if settings.PRICES_INCLUDE_VAT:
+        return net, money(net * rate / (100 + rate)), net
+    vat = money(net * rate / 100)
+    return net, vat, net + vat
+
+
 @transaction.atomic
 def create_sale(*, product, quantity, payment_method, cashier, pump=None, customer=None,
-                vehicle_no="", cylinder_exchange=False):
+                vehicle_no="", cylinder_exchange=False, discount=ZERO, discount_reason="", max_discount_percent=None):
+    """Record a sale. `max_discount_percent=None` means no cap (a manager); a cashier is capped."""
     quantity = Decimal(quantity)
     if quantity <= 0:
         raise ValidationError("Quantity must be greater than zero.")
     product = _lock(Product, product)
     if not product.is_active:
         raise ValidationError(f"{product} is not on sale.")
+    _same_station(product, pump, customer)
+    shift = _open_shift()
+    if shift is None and settings.REQUIRE_OPEN_SHIFT:
+        raise ValidationError("Open a shift before making sales.")
+
+    subtotal = money(quantity * product.price)
+    discount = money(Decimal(discount or 0))
+    if discount < 0:
+        raise ValidationError("The discount cannot be negative.")
+    if discount > subtotal:
+        raise ValidationError("The discount cannot be more than the sale amount.")
+    if discount > 0:
+        if not (discount_reason or "").strip():
+            raise ValidationError("Give a reason for the discount.")
+        if max_discount_percent is not None:
+            allowed = money(subtotal * Decimal(max_discount_percent) / 100)
+            if discount > allowed:
+                raise ValidationError(f"You can give at most {max_discount_percent}% off this sale ({allowed:.2f}). Ask a manager for more.")
+    _, vat_amount, total = price_breakdown(subtotal, discount, product.vat_rate)
 
     tank = None
+    low_alert = None
     if product.is_fuel:
         if pump is None:
-            raise ValidationError("Choose the pump that dispensed the fuel.")
+            raise ValidationError("Choose the dispenser that dispensed the fuel.")
         pump = Pump.objects.select_related("tank").get(pk=pump.pk)
         if not pump.is_active:
             raise ValidationError(f"{pump.name} is out of service.")
@@ -40,8 +86,11 @@ def create_sale(*, product, quantity, payment_method, cashier, pump=None, custom
         tank = _lock(Tank, pump.tank)
         if tank.level < quantity:
             raise ValidationError(f"Only {tank.level.normalize():f} L left in {tank.name}.")
+        was_low = tank.is_low
         tank.level -= quantity
         tank.save(update_fields=["level"])
+        if tank.is_low and not was_low:
+            low_alert = ("tank", tank.pk)
         cylinder_exchange = False
     else:
         pump = None
@@ -49,12 +98,13 @@ def create_sale(*, product, quantity, payment_method, cashier, pump=None, custom
             raise ValidationError("Cylinders must be sold in whole numbers.")
         if product.stock < quantity:
             raise ValidationError(f"Only {product.stock.normalize():f} full cylinders in stock.")
+        was_low = product.is_low
         product.stock -= quantity
         if cylinder_exchange:
             product.empty_stock += quantity
         product.save(update_fields=["stock", "empty_stock"])
-
-    total = money(quantity * product.price)
+        if product.is_low and not was_low:
+            low_alert = ("product", product.pk)
 
     if payment_method == PaymentMethod.CREDIT:
         if customer is None:
@@ -70,11 +120,25 @@ def create_sale(*, product, quantity, payment_method, cashier, pump=None, custom
     elif customer is not None:
         customer = Customer.objects.get(pk=customer.pk)  # just link, no balance change
 
-    return Sale.objects.create(
-        product=product, pump=pump, tank=tank, quantity=quantity, unit_price=product.price,
-        total=total, payment_method=payment_method, customer=customer, vehicle_no=vehicle_no.strip().upper(),
-        cylinder_exchange=cylinder_exchange, cashier=cashier,
+    sale = Sale.objects.create(
+        product=product, pump=pump, tank=tank, shift=shift, quantity=quantity, unit_price=product.price,
+        subtotal=subtotal, discount=discount, discount_reason=(discount_reason or "").strip(),
+        vat_rate=product.vat_rate, vat_amount=vat_amount, total=total, payment_method=payment_method,
+        customer=customer, vehicle_no=vehicle_no.strip().upper(), cylinder_exchange=cylinder_exchange, cashier=cashier,
     )
+    _after_commit("sale_created", sale.pk, low_alert)
+    return sale
+
+
+def _after_commit(event, *args):
+    """Run an SMS notification once the transaction has been saved. A failure here must never undo or block a sale."""
+    def run():
+        try:
+            from notify import events
+            getattr(events, event)(*args)
+        except Exception:  # noqa: BLE001 - notifications are best-effort
+            logger.exception("Notification %s failed", event)
+    transaction.on_commit(run)
 
 
 @transaction.atomic
@@ -169,7 +233,10 @@ def record_payment(*, customer, amount, method, user, note=""):
         raise ValidationError(f"{customer.name} only owes {customer.balance:.2f}.")
     customer.balance -= amount
     customer.save(update_fields=["balance"])
-    return CustomerPayment.objects.create(customer=customer, amount=amount, method=method, note=note, received_by=user)
+    payment = CustomerPayment.objects.create(customer=customer, amount=amount, method=method, note=note,
+                                             received_by=user, shift=_open_shift())
+    _after_commit("payment_received", payment.pk)
+    return payment
 
 
 @transaction.atomic

@@ -145,6 +145,20 @@ def insights():
                                  f"Owes {c.balance:.0f} of {c.credit_limit:.0f}. Ask for a payment before the next credit sale.",
                                  reverse("customer_detail", args=[c.pk])))
 
+    from station import shifts  # local import: station.shifts needs the models loaded first
+
+    recent = today - timedelta(days=7)
+    for r in shifts.reconcile(limit=60):
+        if r["flagged"] and timezone.localtime(r["end"].taken_at).date() >= recent:
+            more = r["variance"] > 0
+            items.append(Insight(
+                "warning", f"{r['pump'].name}: meter and sales differ by {abs(r['variance']):.1f} L",
+                (f"Between {timezone.localtime(r['start'].taken_at):%d %b %H:%M} and {timezone.localtime(r['end'].taken_at):%d %b %H:%M} the meter "
+                 f"shows {r['dispensed']:.1f} L but {r['sold']:.1f} L was recorded as sold. "
+                 + ("Fuel left the dispenser without a recorded sale: check for unrecorded sales or dispenser testing." if more
+                    else "More was recorded than the dispenser delivered: check for a wrong dispenser choice or a double entry.")),
+                reverse("meters")))
+
     latest_cost = _latest_cost()
     for p in Product.objects.filter(is_active=True):
         cost = latest_cost.get(p.pk)

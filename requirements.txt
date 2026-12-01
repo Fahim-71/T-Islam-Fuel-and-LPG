@@ -2,3 +2,5 @@ Django>=5.2
 psycopg[binary]>=3.2
 Pillow>=10.0
 anthropic>=2.0
+djangorestframework>=3.16
+openpyxl>=3.1

@@ -1,0 +1,17 @@
+{% extends "station/base.html" %}
+{% block title %}Stations{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div><h1>Stations</h1><p class="sub">Each station has its own stock, sales, staff, bank accounts and equipment. Only the people listed can work on it.</p></div>
+  <div class="d-flex gap-2"><a class="btn btn-outline-secondary" href="{% url 'station_overview' %}">Overview</a><a class="btn btn-brand" href="{% url 'station_create' %}"><i class="bi bi-plus-lg"></i> Add station</a></div>
+</div>
+<div class="card"><div class="table-responsive"><table class="table align-middle mb-0">
+  <thead><tr><th>Station</th><th>Code</th><th>Address</th><th>People with access</th><th></th></tr></thead>
+  {% for s in object_list %}<tr class="{% if not s.is_active %}text-muted{% endif %}">
+    <td class="fw-semibold">{{ s.name }}{% if not s.is_active %} <span class="badge text-bg-secondary">inactive</span>{% endif %}</td><td><code>{{ s.code }}</code></td><td>{{ s.address }}</td>
+    <td class="small">{% for u in s.users.all %}{{ u.get_username }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="text-muted">nobody (owner only)</span>{% endfor %}</td>
+    <td><a href="{% url 'station_update' s.pk %}">edit</a></td></tr>
+  {% endfor %}
+</table></div></div>
+<p class="small text-muted mt-3">Owners (superusers) can always use every active station. Everyone else sees only the stations they are added to here.</p>
+{% endblock %}

@@ -5,7 +5,7 @@
   <h1 class="h4 mb-0">Tanks &amp; stock</h1>
   {% if is_manager %}<div>
     <a href="{% url 'tank_create' %}" class="btn btn-outline-secondary btn-sm">Add tank</a>
-    <a href="{% url 'pump_create' %}" class="btn btn-outline-secondary btn-sm">Add pump</a>
+    <a href="{% url 'pump_create' %}" class="btn btn-outline-secondary btn-sm">Add dispenser</a>
     <a href="{% url 'adjustment_create' %}" class="btn btn-warning btn-sm">Stock adjustment</a>
   </div>{% endif %}
 </div>
@@ -20,12 +20,12 @@
         <td>{% if is_manager %}<a href="{% url 'tank_update' t.pk %}">edit</a>{% endif %}</td></tr>
       {% empty %}<tr><td colspan="5" class="text-muted text-center py-3">No tanks.</td></tr>{% endfor %}
     </table></div></div>
-  <div class="col-lg-5"><div class="card shadow-sm"><div class="card-header fw-semibold">Pumps</div>
+  <div class="col-lg-5"><div class="card shadow-sm"><div class="card-header fw-semibold">Dispensers</div>
     <table class="table align-middle mb-0">
       {% for p in pumps %}<tr><td>{{ p.name }}</td><td>{{ p.tank.product }} <small class="text-muted">({{ p.tank.name }})</small></td>
         <td>{% if p.is_active %}<span class="badge text-bg-success">active</span>{% else %}<span class="badge text-bg-secondary">off</span>{% endif %}</td>
         <td>{% if is_manager %}<a href="{% url 'pump_update' p.pk %}">edit</a>{% endif %}</td></tr>
-      {% empty %}<tr><td class="text-muted text-center py-3">No pumps.</td></tr>{% endfor %}
+      {% empty %}<tr><td class="text-muted text-center py-3">No dispensers.</td></tr>{% endfor %}
     </table></div></div>
   <div class="col-lg-6"><div class="card shadow-sm"><div class="card-header fw-semibold">LPG cylinders</div>
     <table class="table mb-0"><thead class="table-light"><tr><th>Size</th><th class="text-end">Full</th><th class="text-end">Empty</th><th class="text-end">Alert at</th></tr></thead>

@@ -7,6 +7,7 @@ from django.db import models
 from django.utils import timezone
 
 from station.models import Product, Tank
+from station.tenancy import StationOwned
 
 ZERO = Decimal("0")
 POSITIVE = [MinValueValidator(Decimal("0.01"))]
@@ -25,7 +26,7 @@ class Bank(models.Model):
         return self.name
 
 
-class BankAccount(models.Model):
+class BankAccount(StationOwned):
     """The station's own account at a bank. The balance is kept by the ledger below."""
 
     bank = models.ForeignKey(Bank, on_delete=models.PROTECT, related_name="accounts")
@@ -43,7 +44,9 @@ class BankAccount(models.Model):
         return f"{self.bank.short_name or self.bank.name} - {self.account_number}"
 
 
-class BankTransaction(models.Model):
+class BankTransaction(StationOwned):
+    station_from = "account"
+
     class Kind(models.TextChoices):
         DEPOSIT = "deposit", "Deposit"
         WITHDRAWAL = "withdrawal", "Withdrawal"
@@ -115,7 +118,9 @@ class CompanyStock(models.Model):
         return timezone.now() - self.updated_at > timedelta(days=2)
 
 
-class SupplyOrder(models.Model):
+class SupplyOrder(StationOwned):
+    station_from = "bank_account"
+
     class Status(models.TextChoices):
         PLACED = "placed", "Placed - awaiting payment"
         PAID = "paid", "Paid - awaiting delivery"
@@ -158,4 +163,4 @@ class SupplyOrder(models.Model):
         super().save(*args, **kwargs)
         if not self.number:
             self.number = f"PO-{self.created_at:%y%m%d}-{self.pk:04d}"
-            type(self).objects.filter(pk=self.pk).update(number=self.number)
+            type(self).all_stations.filter(pk=self.pk).update(number=self.number)

@@ -1,0 +1,27 @@
+<div class="page-head"><div><h1>REST API</h1><p class="sub">JSON over HTTPS for apps, dashboards and other systems. It follows the same roles and rules as the screens.</p></div></div>
+<div class="card mb-3"><div class="card-header">Getting started</div><div class="card-body">
+<ol class="mb-2">
+<li>Get a key: <code>POST /api/v1/auth/token/</code> with <code>username</code> and <code>password</code>. The reply is <code>{"token": "..."}</code>.</li>
+<li>Send it on every request: <code>Authorization: Token &lt;key&gt;</code>.</li>
+<li>Pick a station with <code>X-Station: &lt;code&gt;</code> (see <code>GET /api/v1/stations/</code>). Without it, your first station is used.</li>
+</ol>
+<pre class="bg-light p-3 rounded small mb-0">curl -X POST -d "username=cashier&amp;password=..." https://HOST/api/v1/auth/token/
+curl -H "Authorization: Token KEY" -H "X-Station: main" https://HOST/api/v1/tanks/
+curl -X POST -H "Authorization: Token KEY" -H "Content-Type: application/json" \
+     -d '{"product": 1, "pump": 1, "quantity": "20", "payment_method": "cash"}' https://HOST/api/v1/sales/</pre>
+</div></div>
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0">
+<thead><tr><th>Endpoint</th><th>Who</th><th>What</th></tr></thead>
+<tr><td><code>GET /api/v1/me/</code></td><td>any</td><td>Who you are and which stations you can use</td></tr>
+<tr><td><code>GET /api/v1/stations/</code></td><td>any</td><td>Stations you may work on</td></tr>
+<tr><td><code>GET /api/v1/products/</code> &middot; <code>POST /products/{id}/price/</code></td><td>staff &middot; manager</td><td>Products, prices, stock; change a price</td></tr>
+<tr><td><code>GET /api/v1/tanks/</code> &middot; <code>/dispensers/</code></td><td>staff</td><td>Tank levels and dispensers (a sale's <code>pump</code> field is the dispenser's id)</td></tr>
+<tr><td><code>GET/POST /api/v1/customers/</code> &middot; <code>POST /customers/{id}/payments/</code></td><td>staff (create: manager)</td><td>Customers, balances, receive a payment. <code>?owing=1</code></td></tr>
+<tr><td><code>GET/POST /api/v1/sales/</code> &middot; <code>POST /sales/{id}/void/</code></td><td>staff &middot; manager</td><td>List (filters <code>date start end product customer payment_method shift</code>), record a sale, void</td></tr>
+<tr><td><code>GET /api/v1/shifts/</code> &middot; <code>/shifts/current/</code> &middot; <code>POST /shifts/open/</code> &middot; <code>/shifts/close/</code></td><td>staff</td><td>Cash shifts and handover</td></tr>
+<tr><td><code>GET/POST /api/v1/meter-readings/</code> &middot; <code>/meter-readings/reconciliation/</code></td><td>staff</td><td>Dispenser counter readings and the meter-vs-sales check</td></tr>
+<tr><td><code>GET /api/v1/availability/?category=diesel&amp;quantity=10000</code></td><td>manager</td><td>Which companies can deliver, cheapest first</td></tr>
+<tr><td><code>GET /api/v1/supply-orders/</code> &middot; <code>/employees/</code></td><td>manager</td><td>Orders and staff</td></tr>
+<tr><td><code>GET /api/v1/reports/sales/?period=month&amp;date=2026-03</code></td><td>manager</td><td>Totals, VAT, discounts, by product and payment method</td></tr>
+</table></div></div>
+<p class="small text-muted mt-3">Lists are paged (50 per page, <code>?page=2</code>). Money and quantities are strings, to avoid rounding errors. Errors are <code>400</code> with the reason, <code>401</code> if not signed in, <code>403</code> if your role or station does not allow it. Limits: 600 requests an hour per user.</p>

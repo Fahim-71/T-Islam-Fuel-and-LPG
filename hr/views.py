@@ -190,7 +190,9 @@ class Payroll(ManagerRequiredMixin, TemplateView):
 
 class PayslipDetail(ManagerRequiredMixin, DetailView):
     template_name = "hr/payslip.html"
-    queryset = Payslip.objects.select_related("employee")
+    # Built per request (not at import) so it is limited to the active station.
+    def get_queryset(self):
+        return Payslip.objects.select_related("employee")
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)

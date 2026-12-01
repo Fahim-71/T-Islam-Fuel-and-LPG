@@ -5,6 +5,8 @@
   <div class="card-body">
     <div class="text-center mb-3">
       <h2 class="h5 mb-0">{{ station_name }}</h2>
+      <div class="text-muted small">{{ station_address }}{% if station_phone %} · {{ station_phone }}{% endif %}</div>
+      {% if station.bin_number %}<div class="text-muted small">BIN {{ station.bin_number }}</div>{% endif %}
       <div class="text-muted small">Sales receipt</div>
       {% if object.is_void %}<div class="badge text-bg-danger mt-1">VOID - {{ object.voided_at|date:"d M Y H:i" }}</div>{% endif %}
     </div>
@@ -12,9 +14,12 @@
       <tr><th>Invoice</th><td>{{ object.invoice_no }}</td></tr>
       <tr><th>Date</th><td>{{ object.created_at|date:"d M Y, H:i" }}</td></tr>
       <tr><th>Product</th><td>{{ object.product }}</td></tr>
-      {% if object.pump %}<tr><th>Pump / tank</th><td>{{ object.pump.name }} / {{ object.tank.name }}</td></tr>{% endif %}
+      {% if object.pump %}<tr><th>Dispenser / tank</th><td>{{ object.pump.name }} / {{ object.tank.name }}</td></tr>{% endif %}
       <tr><th>Quantity</th><td class="num">{{ object.quantity|floatformat:"-2g" }} {{ object.product.unit }}</td></tr>
       <tr><th>Unit price</th><td class="num">{{ currency }}{{ object.unit_price|floatformat:"2g" }}</td></tr>
+      {% if object.discount %}<tr><th>Subtotal</th><td class="num">{{ currency }}{{ object.subtotal|floatformat:"2g" }}</td></tr>
+      <tr><th>Discount</th><td class="num">- {{ currency }}{{ object.discount|floatformat:"2g" }} <span class="small text-muted">{{ object.discount_reason }}</span></td></tr>{% endif %}
+      {% if object.vat_rate %}<tr><th>VAT {{ object.vat_rate|floatformat:"-2" }}%</th><td class="num">{{ currency }}{{ object.vat_amount|floatformat:"2g" }} <span class="small text-muted">{% if prices_include_vat %}(included){% else %}(added){% endif %}</span></td></tr>{% endif %}
       <tr class="table-light"><th>Total</th><td class="num fw-bold">{{ currency }}{{ object.total|floatformat:"2g" }}</td></tr>
       <tr><th>Payment</th><td>{{ object.get_payment_method_display }}</td></tr>
       {% if object.customer %}<tr><th>Customer</th><td><a href="{% url 'customer_detail' object.customer.pk %}">{{ object.customer.name }}</a></td></tr>{% endif %}
@@ -23,7 +28,9 @@
       <tr><th>Served by</th><td>{{ object.cashier.get_username|default:"-" }}</td></tr>
     </table>
     <div class="no-print">
-      <button class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>
+      <a class="btn btn-outline-secondary" href="{% url 'sale_receipt' object.pk %}?print=1" target="_blank"><i class="bi bi-printer"></i> Print receipt</a>
+      <form method="post" action="{% url 'sale_print' object.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-outline-secondary" title="Sends the receipt to the thermal printer set in RECEIPT_PRINTER_HOST"><i class="bi bi-printer-fill"></i> Thermal printer</button></form>
+      <a class="btn btn-outline-secondary" href="{% url 'sale_receipt_escpos' object.pk %}" title="ESC/POS file for a USB or Bluetooth printer"><i class="bi bi-download"></i></a>
       <a class="btn btn-warning" href="{% url 'sale_create' %}">New sale</a>
       {% if is_manager and not object.is_void %}
       <form method="post" action="{% url 'sale_void' object.pk %}" class="d-inline" onsubmit="return confirm('Void this sale? Stock and customer balance will be restored.')">{% csrf_token %}

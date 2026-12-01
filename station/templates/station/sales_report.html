@@ -12,6 +12,7 @@
     <a class="btn btn-outline-secondary" href="?date={{ w.prev }}">&laquo;</a>
     <form class="d-flex"><input type="{{ input_type }}" name="date" value="{{ input_value }}" class="form-control" style="width:160px" onchange="this.form.submit()"></form>
     <a class="btn btn-outline-secondary" href="?date={{ w.next }}">&raquo;</a>
+    <a class="btn btn-success" href="{% url 'sales_excel' kind %}?date={{ input_value }}" title="Sales rows plus daily / monthly / yearly totals as Excel formulas"><i class="bi bi-file-earmark-excel"></i> Excel</a>
     <a class="btn btn-outline-secondary" href="{% url 'sales_csv' %}?start={{ w.start|date:'Y-m-d' }}&end={{ w.end|date:'Y-m-d' }}"><i class="bi bi-download"></i> CSV</a>
     <button class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer"></i></button>
   </div>
@@ -21,6 +22,7 @@
   <div class="col-6 col-xl-3"><div class="card stat"><div class="card-body"><div class="small text-muted">Total sales</div><div class="h4 mb-0 num">{{ currency }}{{ revenue|floatformat:"2g" }}</div>
     {% if change is not None %}<div class="small {% if change >= 0 %}text-success{% else %}text-danger{% endif %}">{% if change >= 0 %}&#9650;{% else %}&#9660;{% endif %} {{ change|floatformat:"1" }}% vs previous {{ kind }}</div>{% else %}<div class="small text-muted">no previous {{ kind }} to compare</div>{% endif %}</div></div></div>
   <div class="col-6 col-xl-3"><div class="card stat"><div class="card-body"><div class="small text-muted">Number of sales</div><div class="h4 mb-0">{{ count }}</div><div class="small text-muted">average {{ currency }}{{ average|floatformat:"2g" }}{% if voided %} · {{ voided }} void{% endif %}</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card stat"><div class="card-body"><div class="small text-muted">VAT in these sales</div><div class="h4 mb-0 num">{{ currency }}{{ vat|floatformat:"2g" }}</div><div class="small text-muted">discounts given {{ currency }}{{ discounts|floatformat:"2g" }}</div></div></div></div>
   <div class="col-6 col-xl-3"><div class="card stat"><div class="card-body"><div class="small text-muted">Stock bought</div><div class="h4 mb-0 num">{{ currency }}{{ purchases|floatformat:"2g" }}</div></div></div></div>
   <div class="col-6 col-xl-3"><div class="card stat"><div class="card-body"><div class="small text-muted">Expenses</div><div class="h4 mb-0 num">{{ currency }}{{ expenses|floatformat:"2g" }}</div></div></div></div>
 </div>

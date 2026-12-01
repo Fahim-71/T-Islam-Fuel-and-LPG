@@ -2,6 +2,8 @@
 {% block title %}New sale{% endblock %}
 {% block body %}
 <div class="row"><div class="col-lg-7 col-xl-6">
+{% if not open_shift %}<div class="alert {% if require_shift %}alert-danger{% else %}alert-warning{% endif %} py-2"><i class="bi bi-exclamation-triangle-fill"></i>
+  No shift is open. {% if require_shift %}Sales are blocked until one is opened.{% else %}This sale will not be counted in any shift's cash.{% endif %} <a href="{% url 'shift_open' %}" class="alert-link">Open a shift</a></div>{% endif %}
 <div class="card shadow-sm">
   <div class="card-header fw-semibold">New sale</div>
   <form method="post" class="card-body" id="sale-form">{% csrf_token %}
@@ -17,8 +19,13 @@
         {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
       </div>
     {% endfor %}
-    <div class="alert alert-secondary d-flex justify-content-between align-items-center">
-      <span>Total to pay</span><span class="h4 mb-0 num" id="total">{{ currency }}0.00</span>
+    {% if discount_limit is not None %}<div class="form-text mb-2">Cashiers can give up to {{ discount_limit }}% off. Ask a manager for more.</div>{% endif %}
+    <div class="alert alert-secondary mb-3">
+      <div class="d-flex justify-content-between small"><span>Quantity x price</span><span class="num" id="subtotal">{{ currency }}0.00</span></div>
+      <div class="d-flex justify-content-between small"><span>Discount</span><span class="num" id="disc">- {{ currency }}0.00</span></div>
+      <div class="d-flex justify-content-between small"><span id="vat-label">VAT</span><span class="num" id="vat">{{ currency }}0.00</span></div>
+      <hr class="my-2">
+      <div class="d-flex justify-content-between align-items-center"><span>Total to pay</span><span class="h4 mb-0 num" id="total">{{ currency }}0.00</span></div>
     </div>
     <button class="btn btn-warning">Record sale</button>
     <a class="btn btn-link" href="{% url 'dashboard' %}">Cancel</a>
@@ -28,10 +35,13 @@
 {% endblock %}
 {% block js %}
 {{ prices|json_script:"prices" }}
+{{ vat_rates|json_script:"vat-rates" }}
 {{ fuel_ids|json_script:"fuel-ids" }}
 {{ pump_products|json_script:"pump-products" }}
 <script>
   const prices = JSON.parse(document.getElementById('prices').textContent);
+  const vatRates = JSON.parse(document.getElementById('vat-rates').textContent);
+  const vatIncluded = {% if prices_include_vat %}true{% else %}false{% endif %};
   const fuelIds = JSON.parse(document.getElementById('fuel-ids').textContent);
   const pumpProducts = JSON.parse(document.getElementById('pump-products').textContent);
   const $ = (id) => document.getElementById(id);
@@ -41,16 +51,25 @@
     const isFuel = fuelIds.includes(Number(product.value));
     document.querySelectorAll('.fuel-only').forEach(e => e.style.display = isFuel || !product.value ? '' : 'none');
     document.querySelectorAll('.lpg-only').forEach(e => e.style.display = isFuel || !product.value ? 'none' : '');
-    // only offer pumps that dispense the chosen product
+    // only offer dispensers that dispense the chosen product
     Array.from(pump.options).forEach(o => {
       if (!o.value) return;
       o.hidden = !!product.value && pumpProducts[o.value] !== Number(product.value);
     });
     if (pump.selectedOptions[0] && pump.selectedOptions[0].hidden) pump.value = '';
     const price = parseFloat(prices[product.value] || 0), q = parseFloat(qty.value || 0);
-    $('total').textContent = '{{ currency }}' + (price * q).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    const money = (n) => '{{ currency }}' + n.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    const sub = Math.round(price * q * 100) / 100;
+    const disc = Math.min(sub, Math.max(0, parseFloat($('id_discount').value || 0)));
+    const net = sub - disc, rate = parseFloat(vatRates[product.value] || 0);
+    const vat = vatIncluded ? net * rate / (100 + rate) : net * rate / 100;
+    $('subtotal').textContent = money(sub);
+    $('disc').textContent = '- ' + money(disc);
+    $('vat-label').textContent = rate ? ('VAT ' + rate + '%' + (vatIncluded ? ' (included)' : '')) : 'VAT';
+    $('vat').textContent = money(vat);
+    $('total').textContent = money(vatIncluded ? net : net + vat);
   }
-  [product, pump, qty].forEach(e => e.addEventListener('input', refresh));
+  [product, pump, qty, $('id_discount')].forEach(e => e.addEventListener('input', refresh));
   refresh();
 </script>
 {% endblock %}

@@ -1,0 +1,9 @@
+<div class="table-responsive"><table class="table table-sm align-middle mb-0">
+  <thead><tr><th>Dispenser</th><th>Fuel</th><th class="text-end">Last reading (L)</th><th style="width:190px">Reading now (L)</th><th>Meter replaced?</th></tr></thead>
+  {% for p, last in pumps %}<tr>
+    <td>{{ p.name }}</td><td>{{ p.tank.product }}</td>
+    <td class="text-end num text-muted">{% if last %}{{ last.reading|floatformat:"2g" }}<div class="small">{{ last.taken_at|date:"d M H:i" }}</div>{% else %}-{% endif %}</td>
+    <td><input name="pump_{{ p.pk }}" inputmode="decimal" class="form-control" placeholder="{% if last %}{{ last.reading|floatformat:'2' }}{% else %}e.g. 125430.50{% endif %}" autocomplete="off"></td>
+    <td><input type="checkbox" class="form-check-input" name="reset_{{ p.pk }}" title="Tick if the counter restarted or the meter was replaced"></td></tr>
+  {% empty %}<tr><td colspan="5" class="text-muted text-center py-3">No active dispensers.</td></tr>{% endfor %}
+</table></div>

@@ -13,7 +13,7 @@
 <body>
 {% if user.is_authenticated %}
 <div class="d-flex">
-  <nav class="sidebar p-3 d-none d-lg-block flex-shrink-0">
+  <nav class="sidebar p-3 d-none d-xl-block flex-shrink-0">
     <a href="{% url 'dashboard' %}" class="brand"><img src="{% static 'station/img/logo.svg' %}" alt=""><span>{{ station_name }}<small>Station management</small></span></a>
     {% include "station/_nav.html" %}
   </nav>
@@ -24,7 +24,7 @@
   </div>
 
   <main class="content flex-grow-1">
-    <nav class="navbar d-lg-none mb-3 rounded px-3 no-print" style="background:var(--navy)">
+    <nav class="navbar d-xl-none mb-3 rounded px-3 no-print" style="background:var(--navy)">
       <button class="btn btn-outline-light btn-sm" data-bs-toggle="offcanvas" data-bs-target="#menu"><i class="bi bi-list"></i></button>
       <a class="navbar-brand text-white fs-6 mb-0" href="{% url 'dashboard' %}">{{ station_name }}</a>
       <a class="btn btn-sm btn-brand" href="{% url 'sale_create' %}">New sale</a>

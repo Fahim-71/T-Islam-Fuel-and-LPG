@@ -1,0 +1,23 @@
+{% extends "station/base.html" %}
+{% block title %}SMS messages{% endblock %}
+{% block body %}
+<div class="page-head"><div><h1>SMS messages</h1>
+  <p class="sub">Credit-sale notices, payment receipts and low-stock alerts go out automatically. Gateway: <strong>{% if backend == 'http' %}connected via HTTP{% else %}none (messages are only recorded){% endif %}</strong>.
+  {% if alert_numbers %}Stock alerts go to {{ alert_numbers|join:", " }}.{% else %}Set <code>SMS_ALERT_NUMBERS</code> to get low-stock alerts on your phone.{% endif %}</p></div></div>
+{% if backend != 'http' %}<div class="alert alert-info"><i class="bi bi-info-circle"></i> To send real SMS, set <code>SMS_BACKEND=http</code>, <code>SMS_HTTP_URL</code>, <code>SMS_API_KEY</code>, <code>SMS_SENDER_ID</code> and <code>SMS_HTTP_PARAMS</code> from your SMS provider's documentation (see README), then restart.</div>{% endif %}
+<div class="row g-3 mb-3">
+  <div class="col-md-6"><form method="post" action="{% url 'sms_test' %}" class="card"><div class="card-body d-flex gap-2 align-items-end">{% csrf_token %}
+    <div class="flex-grow-1"><label class="form-label small">Send a test message to</label><input name="to" class="form-control" placeholder="01712345678"></div><button class="btn btn-outline-secondary">Send test</button></div></form></div>
+  <div class="col-md-6"><form method="post" action="{% url 'sms_remind_all' %}" class="card" onsubmit="return confirm('Send a payment reminder to every customer who owes money?')"><div class="card-body d-flex justify-content-between align-items-center">{% csrf_token %}
+    <div><div class="fw-semibold">Remind customers who owe money</div><div class="small text-muted">{{ due_count }} customer{{ due_count|pluralize }} with a balance and a mobile number</div></div><button class="btn btn-brand">Send reminders</button></div></form></div>
+</div>
+<div class="card"><div class="table-responsive"><table class="table align-middle mb-0">
+  <thead><tr><th>When</th><th>To</th><th>Type</th><th>Message</th><th>Status</th></tr></thead>
+  {% for m in object_list %}<tr>
+    <td class="small text-nowrap">{{ m.created_at|date:"d M H:i" }}</td><td>{{ m.to }}{% if m.customer %}<div class="small text-muted">{{ m.customer.name }}</div>{% endif %}</td>
+    <td>{{ m.get_kind_display }}</td><td class="small" style="max-width:360px">{{ m.message }}</td>
+    <td><span class="badge {% if m.status == 'sent' %}text-bg-success{% elif m.status == 'failed' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">{{ m.get_status_display }}</span><div class="small text-muted">{{ m.detail }}</div></td></tr>
+  {% empty %}<tr><td colspan="5" class="text-center text-muted py-4">No messages yet.</td></tr>{% endfor %}
+</table></div></div>
+<div class="mt-3">{% include "station/_pagination.html" %}</div>
+{% endblock %}

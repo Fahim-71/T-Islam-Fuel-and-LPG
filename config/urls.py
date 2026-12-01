@@ -9,6 +9,8 @@ urlpatterns = [
     path("hr/", include("hr.urls")),
     path("assets/", include("assets.urls")),
     path("ai/", include("insights.urls")),
+    path("sms/", include("notify.urls")),
+    path("api/v1/", include("api.urls")),
     path("", include("station.urls")),
 ]
 if settings.DEBUG:

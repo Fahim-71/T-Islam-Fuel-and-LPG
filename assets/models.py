@@ -6,12 +6,14 @@ from django.core.validators import FileExtensionValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 
+from station.tenancy import StationOwned
+
 User = settings.AUTH_USER_MODEL
 ZERO = Decimal("0")
 SOON = 30  # days before a service or expiry date that counts as "due soon"
 
 
-class Asset(models.Model):
+class Asset(StationOwned):
     """Any physical resource of the station. Dispensers and tanks are linked to the pump / tank they describe."""
 
     class Category(models.TextChoices):
@@ -80,7 +82,9 @@ class Asset(models.Model):
         return bool(self.warranty_until and self.warranty_until >= timezone.localdate())
 
 
-class MaintenanceLog(models.Model):
+class MaintenanceLog(StationOwned):
+    station_from = "asset"
+
     class Kind(models.TextChoices):
         SERVICE = "service", "Routine service"
         REPAIR = "repair", "Repair"
@@ -100,7 +104,7 @@ class MaintenanceLog(models.Model):
         ordering = ["-date", "-id"]
 
 
-class Document(models.Model):
+class Document(StationOwned):
     class Category(models.TextChoices):
         TRADE = "trade", "Trade licence"
         EXPLOSIVES = "explosives", "Explosives / petroleum licence"

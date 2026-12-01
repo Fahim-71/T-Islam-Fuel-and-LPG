@@ -1,0 +1,35 @@
+{% extends "station/base.html" %}
+{% block title %}Shift report{% endblock %}
+{% block body %}
+<div class="page-head"><div><h1>Shift report</h1><p class="sub">{{ object.opened_at|date:"d M Y H:i" }} to {{ object.closed_at|date:"d M Y H:i" }}</p></div>
+  <div class="no-print d-flex gap-2"><button class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer"></i> Print</button><a class="btn btn-brand" href="{% url 'shift_list' %}">All shifts</a></div></div>
+<div class="row g-3">
+  <div class="col-lg-6"><div class="card"><div class="card-header">Cash</div><table class="table table-sm mb-0">
+    <tr><th>Opened by</th><td>{{ object.opened_by.get_username|default:"-" }}</td></tr>
+    <tr><th>Closed by</th><td>{{ object.closed_by.get_username|default:"-" }}</td></tr>
+    {% if object.handed_over_to %}<tr><th>Handed over to</th><td>{{ object.handed_over_to.get_username }}</td></tr>{% endif %}
+    <tr><th>Opening cash</th><td class="text-end num">{{ currency }}{{ object.opening_cash|floatformat:"2g" }}</td></tr>
+    <tr><th>+ Cash sales</th><td class="text-end num">{{ currency }}{{ totals.cash_sales|floatformat:"2g" }}</td></tr>
+    <tr><th>+ Cash from customers</th><td class="text-end num">{{ currency }}{{ totals.cash_payments|floatformat:"2g" }}</td></tr>
+    <tr class="table-light"><th>Expected in the till</th><td class="text-end num">{{ currency }}{{ object.expected_cash|floatformat:"2g" }}</td></tr>
+    <tr><th>Counted</th><td class="text-end num">{{ currency }}{{ object.counted_cash|floatformat:"2g" }}</td></tr>
+    <tr><th>Difference</th><td class="text-end num fw-bold {% if object.variance < 0 %}text-danger{% elif object.variance > 0 %}text-warning{% else %}text-success{% endif %}">{{ currency }}{{ object.variance|floatformat:"2g" }} {% if object.variance < 0 %}(short){% elif object.variance > 0 %}(over){% endif %}</td></tr>
+    <tr><th>Taken to safe / bank</th><td class="text-end num">{{ currency }}{{ object.cash_drop|floatformat:"2g" }}</td></tr>
+    <tr><th>Left for next shift</th><td class="text-end num">{{ currency }}{{ object.cash_left|floatformat:"2g" }}</td></tr>
+    {% if object.note %}<tr><th>Note</th><td>{{ object.note }}</td></tr>{% endif %}
+  </table></div></div>
+  <div class="col-lg-6"><div class="card mb-3"><div class="card-header">Sales in this shift</div><table class="table table-sm mb-0">
+    <tr><th>Number of sales</th><td class="text-end">{{ totals.count }}</td></tr>
+    <tr><th>Total</th><td class="text-end num">{{ currency }}{{ totals.total|floatformat:"2g" }}</td></tr>
+    {% for method, amount in totals.by_method.items %}<tr><td class="ps-4 text-muted">{{ method|capfirst }}</td><td class="text-end num">{{ currency }}{{ amount|floatformat:"2g" }}</td></tr>{% endfor %}
+    <tr><th>Discounts</th><td class="text-end num">{{ currency }}{{ totals.discount|floatformat:"2g" }}</td></tr>
+    <tr><th>VAT included</th><td class="text-end num">{{ currency }}{{ totals.vat|floatformat:"2g" }}</td></tr>
+    <tr><th>Voided</th><td class="text-end">{{ totals.voided }}</td></tr></table></div>
+    <div class="card mb-3"><div class="card-header">By product</div><table class="table table-sm mb-0">
+      {% for r in totals.by_product %}<tr><td>{{ r.product__name }}</td><td class="text-end num">{{ r.qty|floatformat:"-2g" }} {{ r.product__unit }}</td><td class="text-end num">{{ currency }}{{ r.amount|floatformat:"2g" }}</td></tr>
+      {% empty %}<tr><td class="text-muted text-center py-3">No sales.</td></tr>{% endfor %}</table></div>
+    {% if readings %}<div class="card"><div class="card-header">Meter readings taken</div><table class="table table-sm mb-0">
+      {% for r in readings %}<tr><td>{{ r.pump.name }}</td><td class="text-end num">{{ r.reading|floatformat:"2g" }} L</td><td class="small text-muted">{{ r.taken_at|date:"H:i" }}</td></tr>{% endfor %}</table></div>{% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "station/base.html" %}
+{% block title %}All stations{% endblock %}
+{% block body %}
+<div class="page-head"><div><h1>All stations</h1><p class="sub">Today and this month, side by side.</p></div>
+  {% if user.is_superuser %}<a class="btn btn-outline-secondary" href="{% url 'station_list' %}">Manage stations</a>{% endif %}</div>
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3"><div class="card stat"><div class="card-body"><div class="small text-muted">Sales today</div><div class="h4 mb-0 num">{{ currency }}{{ totals.today|floatformat:"2g" }}</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card stat"><div class="card-body"><div class="small text-muted">Sales this month</div><div class="h4 mb-0 num">{{ currency }}{{ totals.month|floatformat:"2g" }}</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card stat"><div class="card-body"><div class="small text-muted">Customers owe</div><div class="h4 mb-0 num">{{ currency }}{{ totals.receivable|floatformat:"2g" }}</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card stat"><div class="card-body"><div class="small text-muted">Bank balances</div><div class="h4 mb-0 num">{{ currency }}{{ totals.bank|floatformat:"2g" }}</div></div></div></div>
+</div>
+<div class="card"><div class="table-responsive"><table class="table align-middle mb-0">
+  <thead><tr><th>Station</th><th class="text-end">Today</th><th class="text-end">Month</th><th class="text-end">Expenses</th><th class="text-end">Owed to us</th><th class="text-end">Bank</th><th>Shift</th><th>Low stock</th><th></th></tr></thead>
+  {% for r in rows %}<tr>
+    <td class="fw-semibold" style="min-width:170px">{{ r.station.name }}</td>
+    <td class="text-end num">{{ currency }}{{ r.today|floatformat:"2g" }}<div class="small text-muted">{{ r.today_count }} sales</div></td>
+    <td class="text-end num">{{ currency }}{{ r.month|floatformat:"2g" }}</td><td class="text-end num">{{ currency }}{{ r.expenses|floatformat:"2g" }}</td>
+    <td class="text-end num">{{ currency }}{{ r.receivable|floatformat:"2g" }}</td><td class="text-end num">{{ currency }}{{ r.bank|floatformat:"2g" }}</td>
+    <td>{% if r.shift %}<span class="badge text-bg-success">open</span> <span class="small text-muted">{{ r.shift.opened_by.get_username }}</span>{% else %}<span class="badge text-bg-light border">none</span>{% endif %}</td>
+    <td>{% if r.low %}<span class="text-danger small">{{ r.low|join:", " }}</span>{% else %}<span class="text-success small">ok</span>{% endif %}</td>
+    <td><form method="post" action="{% url 'station_switch' %}">{% csrf_token %}<input type="hidden" name="station" value="{{ r.station.pk }}"><button class="btn btn-sm btn-outline-secondary">Open</button></form></td></tr>
+  {% endfor %}
+</table></div></div>
+{% endblock %}

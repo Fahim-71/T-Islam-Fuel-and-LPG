@@ -1,0 +1,17 @@
+{% extends "station/base.html" %}
+{% block title %}Open a shift{% endblock %}
+{% block body %}
+<div class="page-head"><div><h1>Open a shift</h1><p class="sub">Count the cash in the till and, if you can, read each dispenser's meter. Sales made from now on belong to this shift.</p></div></div>
+{% if open_shift %}<div class="alert alert-warning">A shift is already open (since {{ open_shift.opened_at|date:"d M H:i" }}). <a href="{% url 'shift_current' %}">Go to it</a>.</div>{% else %}
+<form method="post" class="card" style="max-width:820px"><div class="card-body">{% csrf_token %}
+  <div class="row g-3 mb-3">
+    <div class="col-md-5"><label class="form-label">Cash in the till now ({{ currency }})</label>
+      <input name="opening_cash" inputmode="decimal" class="form-control" value="{{ suggested|floatformat:'2' }}" required>
+      <div class="form-text">Suggested from the last closed shift.</div></div>
+    <div class="col-md-7"><label class="form-label">Note (optional)</label><input name="note" maxlength="250" class="form-control"></div>
+  </div>
+  <h2 class="h6">Dispenser meter readings (optional)</h2>
+  {% include "station/_readings_inputs.html" %}
+  <div class="mt-3"><button class="btn btn-brand">Open shift</button> <a class="btn btn-link" href="{% url 'shift_list' %}">Cancel</a></div>
+</div></form>{% endif %}
+{% endblock %}

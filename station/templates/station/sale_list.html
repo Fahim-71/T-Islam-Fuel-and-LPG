@@ -5,15 +5,15 @@
   <h1 class="h4 mb-0">Sales</h1>
   <a href="{% url 'sale_create' %}" class="btn btn-warning"><i class="bi bi-plus-lg"></i> New sale</a>
 </div>
-<form class="row g-2 mb-3 no-print">
-  <div class="col-md-3"><input name="q" class="form-control" placeholder="Invoice, vehicle, customer" value="{{ filters.q }}"></div>
-  <div class="col-md-2"><select name="product" class="form-select"><option value="">All products</option>
-    {% for p in products %}<option value="{{ p.pk }}" {% if filters.product == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></div>
-  <div class="col-md-2"><select name="method" class="form-select"><option value="">Any payment</option>
-    {% for v, l in methods %}<option value="{{ v }}" {% if filters.method == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
-  <div class="col-md-2"><input type="date" name="start" class="form-control" value="{{ filters.start }}"></div>
-  <div class="col-md-2"><input type="date" name="end" class="form-control" value="{{ filters.end }}"></div>
-  <div class="col-md-1"><button class="btn btn-outline-secondary w-100">Filter</button></div>
+<form class="d-flex flex-wrap gap-2 mb-3 no-print filter-bar">
+  <input name="q" class="form-control" style="flex:1 1 200px" placeholder="Invoice, vehicle, customer" value="{{ filters.q }}">
+  <select name="product" class="form-select" style="flex:0 1 160px"><option value="">All products</option>
+    {% for p in products %}<option value="{{ p.pk }}" {% if filters.product == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
+  <select name="method" class="form-select" style="flex:0 1 170px"><option value="">Any payment</option>
+    {% for v, l in methods %}<option value="{{ v }}" {% if filters.method == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+  <input type="date" name="start" class="form-control" style="flex:0 1 160px" value="{{ filters.start }}" title="From">
+  <input type="date" name="end" class="form-control" style="flex:0 1 160px" value="{{ filters.end }}" title="To">
+  <button class="btn btn-outline-secondary">Filter</button>
 </form>
 <div class="card shadow-sm"><div class="table-responsive">
 <table class="table table-hover align-middle mb-0">

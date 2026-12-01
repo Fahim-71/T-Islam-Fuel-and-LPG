@@ -2,7 +2,8 @@ from django import forms
 from django.utils import timezone
 
 from . import models
-from .models import Customer, Expense, Product, Pump, PaymentMethod, Supplier, Tank
+from .models import Customer, Expense, Product, Pump, PaymentMethod, Station, Supplier, Tank
+from .tenancy import NO_ACCESS, current_station
 
 
 class BootstrapMixin:
@@ -19,14 +20,33 @@ class BootstrapMixin:
             widget.attrs["class"] = f"{widget.attrs.get('class', '')} {css}".strip()
 
 
+class StationScopedForm:
+    """For ModelForms of station-owned models with a per-station unique name.
+
+    `station` is not a form field, so Django would skip the (station, name) uniqueness check and a duplicate name would
+    crash on save. Put the station on the instance and keep it in validation so the user gets a normal form error.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.station_id is None:
+            station = current_station()
+            self.instance.station = Station.default() if station in (None, NO_ACCESS) else station
+
+    def _get_validation_exclusions(self):
+        exclude = super()._get_validation_exclusions()
+        exclude.discard("station")
+        return exclude
+
+
 def date_input():
     return forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
 
 
-class ProductForm(BootstrapMixin, forms.ModelForm):
+class ProductForm(StationScopedForm, BootstrapMixin, forms.ModelForm):
     class Meta:
         model = Product
-        fields = ["name", "category", "price", "stock", "empty_stock", "reorder_level", "is_active"]
+        fields = ["name", "category", "price", "vat_rate", "stock", "empty_stock", "reorder_level", "is_active"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -37,7 +57,7 @@ class ProductForm(BootstrapMixin, forms.ModelForm):
             self.fields["category"].disabled = True
 
 
-class TankForm(BootstrapMixin, forms.ModelForm):
+class TankForm(StationScopedForm, BootstrapMixin, forms.ModelForm):
     class Meta:
         model = Tank
         fields = ["name", "product", "capacity", "level", "reorder_level"]
@@ -50,19 +70,23 @@ class TankForm(BootstrapMixin, forms.ModelForm):
             self.fields["level"].help_text = "Change the level with a purchase or a stock adjustment."
 
 
-class PumpForm(BootstrapMixin, forms.ModelForm):
+class PumpForm(StationScopedForm, BootstrapMixin, forms.ModelForm):
     class Meta:
         model = Pump
         fields = ["name", "tank", "is_active"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["tank"].queryset = Tank.objects.select_related("product")  # this station's tanks only
 
 
 class CustomerForm(BootstrapMixin, forms.ModelForm):
     class Meta:
         model = Customer
-        fields = ["name", "phone", "address", "credit_limit", "is_active"]
+        fields = ["name", "phone", "address", "credit_limit", "sms_opt_in", "is_active"]
 
 
-class SupplierForm(BootstrapMixin, forms.ModelForm):
+class SupplierForm(StationScopedForm, BootstrapMixin, forms.ModelForm):
     class Meta:
         model = Supplier
         fields = ["name", "phone", "address"]
@@ -77,13 +101,16 @@ class ExpenseForm(BootstrapMixin, forms.ModelForm):
 
 class SaleForm(BootstrapMixin, forms.Form):
     product = forms.ModelChoiceField(Product.objects.none())
-    pump = forms.ModelChoiceField(Pump.objects.none(), required=False, help_text="Fuel sales only.")
+    pump = forms.ModelChoiceField(Pump.objects.none(), required=False, label="Dispenser", help_text="Fuel sales only.")
     quantity = forms.DecimalField(min_value=models.CENT, max_digits=12, decimal_places=2, label="Quantity (litres / cylinders)")
     payment_method = forms.ChoiceField(choices=PaymentMethod.choices, initial=PaymentMethod.CASH)
     customer = forms.ModelChoiceField(Customer.objects.none(), required=False,
                                       help_text="Required for credit sales; optional otherwise.")
     vehicle_no = forms.CharField(max_length=30, required=False, label="Vehicle no.")
     cylinder_exchange = forms.BooleanField(required=False, initial=True, label="Customer returned an empty cylinder (LPG)")
+    discount = forms.DecimalField(min_value=0, max_digits=14, decimal_places=2, required=False, initial=0,
+                                  label="Discount (amount)", help_text="Leave 0 for none. A reason is required.")
+    discount_reason = forms.CharField(max_length=120, required=False, label="Reason for discount")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -96,17 +123,19 @@ class SaleForm(BootstrapMixin, forms.Form):
         product, pump = data.get("product"), data.get("pump")
         if product and product.is_fuel:
             if not pump:
-                self.add_error("pump", "Choose the pump for a fuel sale.")
+                self.add_error("pump", "Choose the dispenser for a fuel sale.")
             elif pump.tank.product_id != product.pk:
                 self.add_error("pump", f"{pump.name} dispenses {pump.product}.")
         if data.get("payment_method") == PaymentMethod.CREDIT and not data.get("customer"):
             self.add_error("customer", "Pick a customer for a credit sale.")
+        if (data.get("discount") or 0) > 0 and not (data.get("discount_reason") or "").strip():
+            self.add_error("discount_reason", "Give a reason for the discount.")
         return data
 
 
 class PurchaseForm(BootstrapMixin, forms.Form):
     date = forms.DateField(widget=date_input(), initial=timezone.localdate)
-    supplier = forms.ModelChoiceField(Supplier.objects.all())
+    supplier = forms.ModelChoiceField(Supplier.objects.none())
     product = forms.ModelChoiceField(Product.objects.none())
     tank = forms.ModelChoiceField(Tank.objects.none(), required=False, help_text="Fuel only.")
     quantity = forms.DecimalField(min_value=models.CENT, max_digits=12, decimal_places=2)
@@ -116,6 +145,7 @@ class PurchaseForm(BootstrapMixin, forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["supplier"].queryset = Supplier.objects.all()
         self.fields["product"].queryset = Product.objects.filter(is_active=True)
         self.fields["tank"].queryset = Tank.objects.select_related("product")
 

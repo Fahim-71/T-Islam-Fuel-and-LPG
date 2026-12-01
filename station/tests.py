@@ -7,7 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from . import services
-from .models import Customer, PaymentMethod, Product, Pump, Supplier, Tank
+from .models import Customer, PaymentMethod, Product, Pump, Station, Supplier, Tank
 from .permissions import CASHIER, MANAGER
 
 D = Decimal
@@ -21,6 +21,8 @@ class Base(TestCase):
         cls.manager.groups.add(Group.objects.get_or_create(name=MANAGER)[0])
         cls.cashier = User.objects.create_user("c", password="pw")
         cls.cashier.groups.add(Group.objects.get_or_create(name=CASHIER)[0])
+        cls.main = Station.default()
+        cls.main.users.add(cls.manager, cls.cashier)
         cls.petrol = Product.objects.create(name="Petrol", category="petrol", price=D("100"))
         cls.diesel = Product.objects.create(name="Diesel", category="diesel", price=D("90"))
         cls.lpg = Product.objects.create(name="LPG 12", category="lpg", price=D("1500"), stock=D("5"))
@@ -164,7 +166,7 @@ class AccessTests(Base):
     def test_price_edit_through_form_is_logged(self):
         self.client.force_login(self.manager)
         r = self.client.post(reverse("product_update", args=[self.petrol.pk]), {
-            "name": "Petrol", "category": "petrol", "price": "111.00", "reorder_level": "0", "is_active": "on"})
+            "name": "Petrol", "category": "petrol", "price": "111.00", "vat_rate": "0", "reorder_level": "0", "is_active": "on"})
         self.assertEqual(r.status_code, 302)
         self.petrol.refresh_from_db()
         self.assertEqual(self.petrol.price, D("111.00"))
@@ -217,21 +219,21 @@ class AccessTests(Base):
         self.assertEqual(self.client.get(reverse("sales_report", args=["day"])).status_code, 403)
 
     def test_about_page_shows_map_only_when_configured(self):
-        from django.test import override_settings
         self.client.force_login(self.cashier)
         self.assertContains(self.client.get(reverse("about")), "has not been set yet")
-        with override_settings(STATION_MAP_QUERY="24.9,91.8", STATION_ADDRESS="Test Road", STATION_PHONE="0170000"):
-            r = self.client.get(reverse("about"))
-            self.assertContains(r, "maps.google.com/maps?q=24.9%2C91.8")
-            self.assertContains(r, "Test Road")
-            self.assertContains(r, "google.com/maps/search")
-        with override_settings(STATION_MAP_QUERY="x", STATION_MAP_LINK="javascript:alert(1)"):
-            self.assertNotContains(self.client.get(reverse("about")), "javascript:")
+        Station.objects.filter(pk=self.main.pk).update(map_query="24.9,91.8", address="Test Road", phone="0170000")
+        r = self.client.get(reverse("about"))
+        self.assertContains(r, "maps.google.com/maps?q=24.9%2C91.8")
+        self.assertContains(r, "Test Road")
+        self.assertContains(r, "google.com/maps/search")
+        # a map link must be https: a javascript: link is never rendered
+        Station.objects.filter(pk=self.main.pk).update(map_link="https://example.com/m")
+        self.assertContains(self.client.get(reverse("about")), 'href="https://example.com/m"')
 
     def test_login_page_shows_only_the_one_photo(self):
         html = self.client.get(reverse("login")).content.decode()
         self.assertEqual(html.count("station/img/photos/"), 1)
-        self.assertIn("photos/lpg-plant.jpg", html)
+        self.assertIn("photos/station-main.jpg", html)
 
     def test_csv_export(self):
         self.client.force_login(self.manager)

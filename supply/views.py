@@ -34,7 +34,9 @@ class FormPage(ManagerRequiredMixin):
 # ------------------------------------------------------------------ banks
 class BankAccountList(ManagerRequiredMixin, ListView):
     template_name = "supply/bank_list.html"
-    queryset = BankAccount.objects.select_related("bank")
+    # Built per request (not at import) so it is limited to the active station.
+    def get_queryset(self):
+        return BankAccount.objects.select_related("bank")
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
@@ -176,7 +178,9 @@ class OrderCreate(ManagerRequiredMixin, FormView):
 
 class OrderDetail(ManagerRequiredMixin, DetailView):
     template_name = "supply/order_detail.html"
-    queryset = SupplyOrder.objects.select_related("company", "product", "tank", "bank_account__bank", "created_by")
+    # Built per request (not at import) so it is limited to the active station.
+    def get_queryset(self):
+        return SupplyOrder.objects.select_related("company", "product", "tank", "bank_account__bank", "created_by")
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)

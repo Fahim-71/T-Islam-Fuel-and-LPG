@@ -2,6 +2,7 @@ import calendar
 import csv
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db.models import Count, F, Q, Sum
@@ -13,9 +14,9 @@ from django.utils import timezone
 from django.views import View
 from django.views.generic import CreateView, DetailView, FormView, ListView, TemplateView, UpdateView
 
-from . import forms, periods, services
+from . import excel, forms, periods, receipt, services, shifts
 from .models import (ZERO, Customer, CustomerPayment, Expense, PaymentMethod, PriceChange, Product,
-                     Pump, Purchase, Sale, StockAdjustment, Supplier, Tank)
+                     Pump, Purchase, Sale, Station, StockAdjustment, Supplier, Tank)
 from .permissions import ManagerRequiredMixin, RoleRequiredMixin, is_manager
 
 
@@ -96,6 +97,11 @@ class SaleCreate(RoleRequiredMixin, FormView):
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
+        ctx["vat_rates"] = {p.pk: str(p.vat_rate) for p in Product.objects.filter(is_active=True)}
+        ctx["prices_include_vat"] = settings.PRICES_INCLUDE_VAT
+        ctx["open_shift"] = shifts.current_shift()
+        ctx["require_shift"] = settings.REQUIRE_OPEN_SHIFT
+        ctx["discount_limit"] = None if is_manager(self.request.user) else settings.CASHIER_MAX_DISCOUNT_PERCENT
         ctx["prices"] = {p.pk: str(p.price) for p in Product.objects.filter(is_active=True)}
         ctx["fuel_ids"] = [p.pk for p in Product.objects.filter(is_active=True) if p.is_fuel]
         ctx["pump_products"] = {p.pk: p.tank.product_id for p in Pump.objects.select_related("tank")}
@@ -107,7 +113,9 @@ class SaleCreate(RoleRequiredMixin, FormView):
             sale = services.create_sale(
                 product=d["product"], quantity=d["quantity"], payment_method=d["payment_method"],
                 cashier=self.request.user, pump=d["pump"], customer=d["customer"],
-                vehicle_no=d["vehicle_no"], cylinder_exchange=d["cylinder_exchange"])
+                vehicle_no=d["vehicle_no"], cylinder_exchange=d["cylinder_exchange"],
+                discount=d.get("discount") or 0, discount_reason=d.get("discount_reason") or "",
+                max_discount_percent=None if is_manager(self.request.user) else settings.CASHIER_MAX_DISCOUNT_PERCENT)
         except ValidationError as e:
             add_service_error(form, e)
             return self.form_invalid(form)
@@ -148,7 +156,51 @@ class SaleList(RoleRequiredMixin, ListView):
 
 class SaleDetail(RoleRequiredMixin, DetailView):
     template_name = "station/sale_detail.html"
-    queryset = Sale.objects.select_related("product", "customer", "pump", "tank", "cashier", "voided_by")
+    # Built per request (not at import) so it is limited to the active station.
+    def get_queryset(self):
+        return Sale.objects.select_related("product", "customer", "pump", "tank", "cashier", "voided_by")
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["prices_include_vat"] = settings.PRICES_INCLUDE_VAT
+        return ctx
+
+
+class SaleReceipt(RoleRequiredMixin, DetailView):
+    """An 80 mm receipt page; add ?print=1 to open the browser's print dialog straight away."""
+    template_name = "station/receipt.html"
+    # Built per request (not at import) so it is limited to the active station.
+    def get_queryset(self):
+        return Sale.objects.select_related("product", "customer", "pump", "cashier", "station")
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["receipt_text"] = receipt.render_text(self.object)
+        ctx["auto_print"] = self.request.GET.get("print") == "1"
+        return ctx
+
+
+class SaleReceiptEscpos(RoleRequiredMixin, View):
+    """The receipt as ESC/POS bytes, for a USB or Bluetooth thermal printer (or to inspect)."""
+
+    def get(self, request, pk):
+        sale = get_object_or_404(Sale.objects.select_related("product", "customer", "pump", "cashier", "station"), pk=pk)
+        response = HttpResponse(receipt.escpos_bytes(sale), content_type="application/octet-stream")
+        response["Content-Disposition"] = f'attachment; filename="{sale.invoice_no}.escpos"'
+        return response
+
+
+class SalePrint(RoleRequiredMixin, View):
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        sale = get_object_or_404(Sale.objects.select_related("product", "customer", "pump", "cashier", "station"), pk=pk)
+        try:
+            receipt.send_to_printer(receipt.escpos_bytes(sale))
+            messages.success(request, "Receipt sent to the printer.")
+        except ValidationError as e:
+            messages.error(request, " ".join(e.messages))
+        return redirect("sale_detail", pk=pk)
 
 
 class SaleVoid(ManagerRequiredMixin, View):
@@ -168,7 +220,9 @@ class SaleVoid(ManagerRequiredMixin, View):
 class PurchaseList(ManagerRequiredMixin, ListView):
     template_name = "station/purchase_list.html"
     paginate_by = 25
-    queryset = Purchase.objects.select_related("supplier", "product", "tank")
+    # Built per request (not at import) so it is limited to the active station.
+    def get_queryset(self):
+        return Purchase.objects.select_related("supplier", "product", "tank")
 
 
 class PurchaseCreate(ManagerRequiredMixin, FormView):
@@ -240,7 +294,9 @@ class CrudMixin(ManagerRequiredMixin):
 
 class ProductList(RoleRequiredMixin, ListView):
     template_name = "station/product_list.html"
-    queryset = Product.objects.all()
+    # Built per request (not at import) so it is limited to the active station.
+    def get_queryset(self):
+        return Product.objects.all()
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
@@ -283,14 +339,14 @@ class TankUpdate(CrudMixin, UpdateView):
 
 class PumpCreate(CrudMixin, CreateView):
     form_class = forms.PumpForm
-    title = "Add pump"
+    title = "Add dispenser"
     success_url = reverse_lazy("stock")
 
 
 class PumpUpdate(CrudMixin, UpdateView):
     form_class = forms.PumpForm
     model = Pump
-    title = "Edit pump"
+    title = "Edit dispenser"
     success_url = reverse_lazy("stock")
 
 
@@ -365,9 +421,11 @@ class CustomerPay(RoleRequiredMixin, FormView):
 
 class SupplierList(ManagerRequiredMixin, ListView):
     template_name = "station/supplier_list.html"
-    queryset = Supplier.objects.annotate(
-        bought=Sum("purchases__total"), owed=Sum(F("purchases__total") - F("purchases__amount_paid")),
-        orders=Count("purchases"))
+    # Built per request (not at import) so it is limited to the active station.
+    def get_queryset(self):
+        return Supplier.objects.annotate(
+            bought=Sum("purchases__total"), owed=Sum(F("purchases__total") - F("purchases__amount_paid")),
+            orders=Count("purchases"))
 
 
 class SupplierCreate(CrudMixin, CreateView):
@@ -386,7 +444,9 @@ class SupplierUpdate(CrudMixin, UpdateView):
 class ExpenseList(ManagerRequiredMixin, ListView):
     template_name = "station/expense_list.html"
     paginate_by = 25
-    queryset = Expense.objects.all()
+    # Built per request (not at import) so it is limited to the active station.
+    def get_queryset(self):
+        return Expense.objects.all()
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
@@ -491,6 +551,7 @@ class SalesReport(ManagerRequiredMixin, TemplateView):
             expenses=Expense.objects.filter(date__range=(w["start"], w["end"])).aggregate(t=Sum("amount"))["t"] or ZERO,
             purchases=Purchase.objects.filter(date__range=(w["start"], w["end"])).aggregate(t=Sum("total"))["t"] or ZERO,
             average=(revenue / sales.count()) if sales.count() else ZERO,
+            vat=sales.aggregate(t=Sum("vat_amount"))["t"] or ZERO, discounts=sales.aggregate(t=Sum("discount"))["t"] or ZERO,
         )
         if kind == "day":
             ctx["input_type"], ctx["input_value"] = "date", w["value"]
@@ -499,6 +560,38 @@ class SalesReport(ManagerRequiredMixin, TemplateView):
         else:
             ctx["input_type"], ctx["input_value"] = "number", w["value"]
         return ctx
+
+
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+class SalesExcel(ManagerRequiredMixin, View):
+    """Sales workbook for a day, month or year (?date=...) or a custom range (kind "range", ?start=&end=)."""
+
+    def get(self, request, kind):
+        today = timezone.localdate()
+        if kind == "range":
+            form = forms.DateRangeForm(request.GET)
+            if not form.is_valid():
+                return HttpResponse("Provide valid start and end dates.", status=400)
+            window = excel.range_window(form.cleaned_data["start"], form.cleaned_data["end"])
+            name = f"sales_{window['start']}_{window['end']}"
+        elif kind in ("day", "month", "year"):
+            window = periods.window(kind, request.GET.get("date"), today)
+            name = f"sales_{kind}_{window['value']}"
+        else:
+            raise Http404("Unknown report period.")
+        sales = Sale.objects.filter(created_at__date__range=(window["start"], window["end"])).select_related(
+            "product", "pump", "customer", "cashier").order_by("created_at", "id")
+        response = HttpResponse(excel.build_workbook(sales, request.station or Station.default(), window, kind), content_type=XLSX)
+        response["Content-Disposition"] = f'attachment; filename="{name}.xlsx"'
+        return response
+
+
+def csv_safe(value):
+    """Stop a spreadsheet from running text like =HYPERLINK(...) when it opens a CSV (formula injection)."""
+    text = "" if value is None else str(value)
+    return "'" + text if text[:1] in ("=", "+", "-", "@", chr(9), chr(13)) else text
 
 
 class SalesCsv(ManagerRequiredMixin, View):
@@ -510,13 +603,14 @@ class SalesCsv(ManagerRequiredMixin, View):
         response = HttpResponse(content_type="text/csv")
         response["Content-Disposition"] = f'attachment; filename="sales_{start}_{end}.csv"'
         out = csv.writer(response)
-        out.writerow(["Invoice", "Date", "Product", "Pump", "Quantity", "Unit price", "Total", "Payment",
-                      "Customer", "Vehicle", "Cashier", "Void"])
+        out.writerow(["Invoice", "Date", "Product", "Dispenser", "Quantity", "Unit price", "Subtotal", "Discount", "VAT",
+                      "Total", "Payment", "Customer", "Vehicle", "Cashier", "Void"])
         qs = Sale.objects.filter(created_at__date__range=(start, end)).select_related("product", "pump", "customer", "cashier")
         for s in qs.order_by("created_at"):
             out.writerow([
-                s.invoice_no, timezone.localtime(s.created_at).strftime("%Y-%m-%d %H:%M"), s.product.name,
-                s.pump.name if s.pump else "", s.quantity, s.unit_price, s.total, s.get_payment_method_display(),
-                s.customer.name if s.customer else "", s.vehicle_no, s.cashier.get_username() if s.cashier else "",
-                "yes" if s.is_void else ""])
+                csv_safe(s.invoice_no), timezone.localtime(s.created_at).strftime("%Y-%m-%d %H:%M"), csv_safe(s.product.name),
+                csv_safe(s.pump.name if s.pump else ""), s.quantity, s.unit_price, s.subtotal, s.discount, s.vat_amount, s.total,
+                s.get_payment_method_display(),
+                csv_safe(s.customer.name if s.customer else ""), csv_safe(s.vehicle_no),
+                csv_safe(s.cashier.get_username() if s.cashier else ""), "yes" if s.is_void else ""])
         return response

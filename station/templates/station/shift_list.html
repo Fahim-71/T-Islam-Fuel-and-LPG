@@ -1,0 +1,21 @@
+{% extends "station/base.html" %}
+{% block title %}Shifts{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div><h1>Shifts</h1><p class="sub">Each shift records who was at the till, the cash counted and what was handed over.</p></div>
+  {% if open_shift %}<a class="btn btn-brand" href="{% url 'shift_current' %}"><i class="bi bi-door-open"></i> Current shift</a>
+  {% else %}<a class="btn btn-brand" href="{% url 'shift_open' %}"><i class="bi bi-play-circle"></i> Open a shift</a>{% endif %}
+</div>
+<div class="card"><div class="table-responsive"><table class="table table-hover align-middle mb-0">
+  <thead><tr><th>Opened</th><th>By</th><th>Closed</th><th class="text-end">Opening cash</th><th class="text-end">Expected</th><th class="text-end">Counted</th><th class="text-end">Difference</th><th></th></tr></thead>
+  {% for s in object_list %}<tr>
+    <td>{{ s.opened_at|date:"d M Y H:i" }}</td><td>{{ s.opened_by.get_username|default:"-" }}</td>
+    <td>{% if s.is_open %}<span class="badge text-bg-success">open</span>{% else %}{{ s.closed_at|date:"d M H:i" }} <span class="small text-muted">{{ s.closed_by.get_username }}</span>{% endif %}</td>
+    <td class="text-end num">{{ s.opening_cash|floatformat:"2g" }}</td>
+    <td class="text-end num">{{ s.expected_cash|floatformat:"2g"|default:"-" }}</td><td class="text-end num">{{ s.counted_cash|floatformat:"2g"|default:"-" }}</td>
+    <td class="text-end num">{% if s.variance is not None %}<span class="{% if s.variance < 0 %}text-danger fw-bold{% elif s.variance > 0 %}text-warning fw-bold{% else %}text-success{% endif %}">{{ s.variance|floatformat:"2g" }}</span>{% else %}-{% endif %}</td>
+    <td><a href="{% if s.is_open %}{% url 'shift_current' %}{% else %}{% url 'shift_detail' s.pk %}{% endif %}">view</a></td></tr>
+  {% empty %}<tr><td colspan="8" class="text-center text-muted py-4">No shifts yet.</td></tr>{% endfor %}
+</table></div></div>
+<div class="mt-3">{% include "station/_pagination.html" %}</div>
+{% endblock %}

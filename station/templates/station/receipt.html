@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Receipt {{ object.invoice_no }}</title>
+<style>
+  @page { size: 80mm auto; margin: 3mm; }
+  body { margin: 0; background: #fff; }
+  pre { font: 12px/1.35 "Courier New", Consolas, monospace; margin: 0 auto; width: 72mm; white-space: pre-wrap; color: #000; }
+  .bar { font: 14px sans-serif; padding: 10px; text-align: center; background: #f1f5f9; }
+  .bar a, .bar button { margin: 0 6px; }
+  @media print { .bar { display: none; } }
+</style></head>
+<body{% if auto_print %} onload="window.print()"{% endif %}>
+<div class="bar"><button onclick="window.print()">Print</button> <a href="{% url 'sale_detail' object.pk %}">Back to sale</a></div>
+<pre>{{ receipt_text }}</pre>
+</body></html>

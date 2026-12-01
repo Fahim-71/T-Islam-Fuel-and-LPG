@@ -7,16 +7,18 @@ from django.core.validators import MinValueValidator
 from django.db import models
 
 ZERO = Decimal("0")
+from station.tenancy import StationOwned
+
 User = settings.AUTH_USER_MODEL
 
 # Yearly paid-leave quotas (days), following the Bangladesh Labour Act 2006 norms. Adjust to your policy.
 LEAVE_QUOTA = {"casual": 10, "sick": 14, "annual": 14, "occasional": 11}
 
 
-class Employee(models.Model):
+class Employee(StationOwned):
     class Role(models.TextChoices):
         MANAGER = "manager", "Station manager"
-        ATTENDANT = "attendant", "Pump attendant / operator"
+        ATTENDANT = "attendant", "Dispenser attendant / operator"
         CASHIER = "cashier", "Cashier"
         LPG = "lpg", "LPG handler"
         ELECTRICIAN = "electrician", "Electrician / technician"
@@ -56,7 +58,7 @@ class Employee(models.Model):
         super().save(*args, **kwargs)
         if not self.code:
             self.code = f"EMP-{self.pk:04d}"
-            type(self).objects.filter(pk=self.pk).update(code=self.code)
+            type(self).all_stations.filter(pk=self.pk).update(code=self.code)
 
     def clean(self):
         if self.pay_type == self.PayType.MONTHLY and self.monthly_salary <= 0:
@@ -65,7 +67,9 @@ class Employee(models.Model):
             raise ValidationError({"hourly_rate": "Enter the hourly rate."})
 
 
-class Attendance(models.Model):
+class Attendance(StationOwned):
+    station_from = "employee"
+
     employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name="attendance")
     date = models.DateField()
     check_in = models.TimeField(null=True, blank=True)
@@ -88,7 +92,9 @@ class Attendance(models.Model):
         return (Decimal((end - start).total_seconds()) / Decimal(3600)).quantize(Decimal("0.01"))
 
 
-class LeaveRequest(models.Model):
+class LeaveRequest(StationOwned):
+    station_from = "employee"
+
     class Type(models.TextChoices):
         CASUAL = "casual", "Casual leave"
         SICK = "sick", "Sick leave"
@@ -130,7 +136,9 @@ class LeaveRequest(models.Model):
         return [self.start_date + timedelta(days=i) for i in range(self.days)]
 
 
-class Payslip(models.Model):
+class Payslip(StationOwned):
+    station_from = "employee"
+
     employee = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name="payslips")
     year = models.PositiveSmallIntegerField()
     month = models.PositiveSmallIntegerField()

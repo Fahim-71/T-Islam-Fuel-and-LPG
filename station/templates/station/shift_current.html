@@ -1,0 +1,38 @@
+{% extends "station/base.html" %}
+{% block title %}Current shift{% endblock %}
+{% block body %}
+{% if not shift %}
+<div class="page-head"><div><h1>No shift is open</h1></div><a class="btn btn-brand" href="{% url 'shift_open' %}">Open a shift</a></div>
+{% else %}
+<div class="page-head"><div><h1>Current shift</h1><p class="sub">Opened {{ shift.opened_at|date:"d M Y H:i" }} by {{ shift.opened_by.get_username }} with {{ currency }}{{ shift.opening_cash|floatformat:"2g" }} in the till.</p></div></div>
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card mb-3"><div class="card-header">So far this shift</div>
+      <table class="table table-sm mb-0">
+        <tr><th>Sales</th><td class="text-end num">{{ totals.count }} · {{ currency }}{{ totals.total|floatformat:"2g" }}</td></tr>
+        {% for method, amount in totals.by_method.items %}<tr><td class="ps-4 text-muted">{{ method|capfirst }}</td><td class="text-end num">{{ currency }}{{ amount|floatformat:"2g" }}</td></tr>{% endfor %}
+        <tr><th>Discounts given</th><td class="text-end num">{{ currency }}{{ totals.discount|floatformat:"2g" }}</td></tr>
+        <tr><th>VAT included</th><td class="text-end num">{{ currency }}{{ totals.vat|floatformat:"2g" }}</td></tr>
+        <tr><th>Cash payments from customers</th><td class="text-end num">{{ currency }}{{ totals.cash_payments|floatformat:"2g" }}</td></tr>
+        <tr class="table-light"><th>Cash that should be in the till</th><td class="text-end num fw-bold">{{ currency }}{{ totals.expected_cash|floatformat:"2g" }}</td></tr>
+      </table></div>
+    <div class="card"><div class="card-header">By product</div><table class="table table-sm mb-0">
+      {% for r in totals.by_product %}<tr><td>{{ r.product__name }}</td><td class="text-end num">{{ r.qty|floatformat:"-2g" }} {{ r.product__unit }}</td><td class="text-end num">{{ currency }}{{ r.amount|floatformat:"2g" }}</td></tr>
+      {% empty %}<tr><td class="text-muted text-center py-3">No sales yet.</td></tr>{% endfor %}</table></div>
+  </div>
+  <div class="col-lg-7"><form method="post" class="card"><div class="card-header">Close this shift</div><div class="card-body">{% csrf_token %}
+    <div class="row g-3 mb-3">
+      <div class="col-md-6"><label class="form-label">Cash counted in the till ({{ currency }})</label><input name="counted_cash" inputmode="decimal" class="form-control" required></div>
+      <div class="col-md-6"><label class="form-label">Cash taken out to safe / bank</label><input name="cash_drop" inputmode="decimal" class="form-control" value="0"><div class="form-text">The rest stays as the next shift's opening cash.</div></div>
+      <div class="col-md-6"><label class="form-label">Hand over to (optional)</label>
+        <select name="hand_over_to" class="form-select"><option value="">Nobody - just close</option>{% for u in colleagues %}<option value="{{ u.pk }}">{{ u.get_username }}</option>{% endfor %}</select>
+        <div class="form-text">Opens the next shift for them straight away.</div></div>
+      <div class="col-md-6"><label class="form-label">Note</label><input name="note" maxlength="250" class="form-control" placeholder="Anything the next person should know"></div>
+    </div>
+    <h2 class="h6">Dispenser meter readings (optional)</h2>
+    {% include "station/_readings_inputs.html" %}
+    <div class="mt-3"><button class="btn btn-brand" onclick="return confirm('Close the shift? This cannot be undone.')">Close shift</button></div>
+  </div></form></div>
+</div>
+{% endif %}
+{% endblock %}
