@@ -1,0 +1,46 @@
+{% extends "station/base.html" %}
+{% block title %}{{ object.name }}{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div class="d-flex gap-3 align-items-center">
+    {% if object.photo %}<img src="{{ object.photo.url }}" class="avatar avatar-lg" alt="">{% else %}<div class="avatar avatar-lg avatar-init">{{ object.name|slice:":1" }}</div>{% endif %}
+    <div><h1>{{ object.name }}</h1><p class="sub">{{ object.get_role_display }} · {{ object.code }} · joined {{ object.join_date|date:"d M Y" }}</p></div>
+  </div>
+  <div class="d-flex gap-2"><a class="btn btn-outline-secondary" href="{% url 'leave_create' %}">Request leave</a><a class="btn btn-brand" href="{% url 'employee_update' object.pk %}">Edit</a></div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="card mb-3"><div class="card-header">Details</div><table class="table table-sm mb-0">
+      <tr><th>Phone</th><td>{{ object.phone|default:"-" }}</td></tr>
+      <tr><th>National ID</th><td>{{ object.nid|default:"-" }}</td></tr>
+      <tr><th>Address</th><td>{{ object.address|default:"-" }}</td></tr>
+      <tr><th>Emergency</th><td>{{ object.emergency_contact|default:"-" }}</td></tr>
+      <tr><th>Pay</th><td>{% if object.pay_type == 'monthly' %}{{ currency }}{{ object.monthly_salary|floatformat:"2g" }} / month{% else %}{{ currency }}{{ object.hourly_rate|floatformat:"-2g" }} / hour{% endif %}</td></tr>
+      <tr><th>Normal shift</th><td>{{ object.shift_hours|floatformat:"-1" }} hours/day</td></tr>
+      <tr><th>Login</th><td>{{ object.user.get_username|default:"-" }}</td></tr>
+    </table></div>
+    <div class="card"><div class="card-header">Leave balance {{ year }}</div><table class="table table-sm mb-0">
+      <thead><tr><th>Type</th><th class="text-end">Quota</th><th class="text-end">Taken</th><th class="text-end">Left</th></tr></thead>
+      {% for label, quota, used, left in balance %}<tr><td>{{ label }}</td><td class="text-end">{{ quota }}</td><td class="text-end">{{ used }}</td><td class="text-end {% if left <= 2 %}text-danger{% endif %}">{{ left }}</td></tr>{% endfor %}
+    </table></div>
+  </div>
+  <div class="col-lg-8">
+    <div class="row g-3 mb-3">
+      <div class="col-6"><div class="card stat"><div class="card-body"><div class="small text-muted">Days worked this month</div><div class="h4 mb-0">{{ month_days }}</div></div></div></div>
+      <div class="col-6"><div class="card stat"><div class="card-body"><div class="small text-muted">Hours worked this month</div><div class="h4 mb-0 num">{{ month_hours|floatformat:"-2" }}</div></div></div></div>
+    </div>
+    <div class="card mb-3"><div class="card-header">Attendance this month</div><div class="table-responsive" style="max-height:260px"><table class="table table-sm mb-0">
+      {% for a in attendance %}<tr><td>{{ a.date|date:"D d M" }}</td><td>{{ a.check_in|time:"H:i"|default:"-" }} - {{ a.check_out|time:"H:i"|default:"-" }}</td><td class="num text-end">{{ a.hours|floatformat:"-2" }} h</td><td class="text-muted small">{{ a.note }}</td></tr>
+      {% empty %}<tr><td class="text-muted text-center py-3">No attendance yet this month.</td></tr>{% endfor %}
+    </table></div></div>
+    <div class="row g-3">
+      <div class="col-md-6"><div class="card"><div class="card-header">Recent leave</div><table class="table table-sm mb-0">
+        {% for l in leaves %}<tr><td>{{ l.get_leave_type_display }}<div class="small text-muted">{{ l.start_date|date:"d M" }} - {{ l.end_date|date:"d M Y" }} ({{ l.days }}d)</div></td><td><span class="badge {% if l.status == 'approved' %}text-bg-success{% elif l.status == 'rejected' %}text-bg-secondary{% else %}text-bg-warning{% endif %}">{{ l.get_status_display }}</span></td></tr>
+        {% empty %}<tr><td class="text-muted text-center py-3">None.</td></tr>{% endfor %}</table></div></div>
+      <div class="col-md-6"><div class="card"><div class="card-header">Payslips</div><table class="table table-sm mb-0">
+        {% for p in payslips %}<tr><td><a href="{% url 'payslip' p.pk %}">{{ p.period|date:"M Y" }}</a></td><td class="num text-end">{{ currency }}{{ p.net_pay|floatformat:"2g" }}</td><td>{% if p.is_paid %}<span class="badge text-bg-success">paid</span>{% else %}<span class="badge text-bg-warning">due</span>{% endif %}</td></tr>
+        {% empty %}<tr><td class="text-muted text-center py-3">None.</td></tr>{% endfor %}</table></div></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

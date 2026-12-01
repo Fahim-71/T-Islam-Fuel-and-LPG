@@ -1,0 +1,24 @@
+{% extends "station/base.html" %}
+{% block title %}Products &amp; prices{% endblock %}
+{% block body %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 mb-0">Products &amp; prices</h1>
+  {% if is_manager %}<a href="{% url 'product_create' %}" class="btn btn-warning"><i class="bi bi-plus-lg"></i> Add product</a>{% endif %}
+</div>
+<div class="card shadow-sm mb-3"><table class="table align-middle mb-0">
+  <thead class="table-light"><tr><th>Product</th><th>Type</th><th class="text-end">Price</th><th class="text-end">In stock</th><th>Status</th><th></th></tr></thead>
+  {% for p in object_list %}<tr>
+    <td>{{ p.name }}</td><td>{{ p.get_category_display }}</td>
+    <td class="text-end num">{{ currency }}{{ p.price|floatformat:"2g" }} / {{ p.unit }}</td>
+    <td class="text-end num">{{ p.available|floatformat:"-2g" }} {{ p.unit }}</td>
+    <td>{% if p.is_active %}<span class="badge text-bg-success">active</span>{% else %}<span class="badge text-bg-secondary">inactive</span>{% endif %}</td>
+    <td>{% if is_manager %}<a href="{% url 'product_update' p.pk %}">edit</a>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="6" class="text-center text-muted py-4">No products yet.</td></tr>{% endfor %}
+</table></div>
+<div class="card shadow-sm"><div class="card-header fw-semibold">Recent price changes</div>
+  <table class="table table-sm mb-0">
+    {% for c in changes %}<tr><td>{{ c.changed_at|date:"d M Y H:i" }}</td><td>{{ c.product }}</td>
+      <td class="num">{{ c.old_price|floatformat:"2g" }} &rarr; <strong>{{ c.new_price|floatformat:"2g" }}</strong></td><td class="text-muted">{{ c.changed_by.get_username|default:"" }}</td></tr>
+    {% empty %}<tr><td class="text-muted py-3 text-center">No price changes yet.</td></tr>{% endfor %}
+  </table></div>
+{% endblock %}

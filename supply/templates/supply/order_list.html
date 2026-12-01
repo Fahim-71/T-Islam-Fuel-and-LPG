@@ -1,0 +1,22 @@
+{% extends "station/base.html" %}
+{% block title %}Supply orders{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div><h1>Supply orders</h1><p class="sub">Fuel and LPG ordered from companies and paid through the bank.</p></div>
+  <a href="{% url 'order_create' %}" class="btn btn-brand"><i class="bi bi-plus-lg"></i> New order</a>
+</div>
+<div class="mb-3 d-flex flex-wrap gap-2">
+  <a class="btn btn-sm {% if not current %}btn-dark{% else %}btn-outline-secondary{% endif %}" href="?">All</a>
+  {% for v, l in statuses %}<a class="btn btn-sm {% if current == v %}btn-dark{% else %}btn-outline-secondary{% endif %}" href="?status={{ v }}">{{ l }}</a>{% endfor %}
+</div>
+<div class="card"><div class="table-responsive"><table class="table table-hover align-middle mb-0">
+  <thead><tr><th>Order</th><th>Date</th><th>Company</th><th>Product</th><th class="text-end">Qty</th><th class="text-end">Total</th><th>Bank</th><th>Status</th></tr></thead>
+  {% for o in object_list %}<tr>
+    <td><a href="{% url 'order_detail' o.pk %}">{{ o.number }}</a></td><td>{{ o.created_at|date:"d M Y" }}</td><td>{{ o.company }}</td><td>{{ o.product }}</td>
+    <td class="text-end num">{{ o.quantity|floatformat:"-2g" }}</td><td class="text-end num">{{ currency }}{{ o.total|floatformat:"2g" }}</td>
+    <td class="small">{{ o.bank_account.bank.short_name|default:o.bank_account.bank.name }}</td>
+    <td><span class="badge {% if o.status == 'delivered' %}text-bg-success{% elif o.status == 'cancelled' %}text-bg-secondary{% elif o.status == 'paid' %}text-bg-info{% else %}text-bg-warning{% endif %}">{{ o.get_status_display }}</span></td></tr>
+  {% empty %}<tr><td colspan="8" class="text-center text-muted py-4">No orders.</td></tr>{% endfor %}
+</table></div></div>
+<div class="mt-3">{% include "station/_pagination.html" %}</div>
+{% endblock %}

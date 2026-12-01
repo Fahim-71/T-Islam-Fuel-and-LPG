@@ -1,0 +1,34 @@
+{% extends "station/base.html" %}
+{% block title %}Payroll{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div><h1>Payroll - {{ period|date:"F Y" }}</h1><p class="sub">Pay comes from attendance and approved leave. Overtime (hours beyond the normal shift) is paid at 2x the hourly rate. Total {{ currency }}{{ total|floatformat:"2g" }}, still unpaid {{ currency }}{{ unpaid|floatformat:"2g" }}.</p></div>
+  <form class="d-flex gap-2">
+    <select name="month" class="form-select">{% for m in months %}<option value="{{ m }}" {% if m == month %}selected{% endif %}>{{ m }}</option>{% endfor %}</select>
+    <select name="year" class="form-select">{% for y in years %}<option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>{% endfor %}</select>
+    <button class="btn btn-outline-secondary">Show</button>
+  </form>
+</div>
+<div class="card"><div class="table-responsive"><table class="table align-middle mb-0">
+  <thead><tr><th>Employee</th><th class="text-end">Days</th><th class="text-end">Leave (paid/unpaid)</th><th class="text-end">Hours</th><th class="text-end">OT hrs</th><th class="text-end">Base</th><th class="text-end">Overtime</th><th class="text-end">Net</th><th></th></tr></thead>
+  {% for e, slip, calc in rows %}<tr>
+    <td><a href="{% url 'employee_detail' e.pk %}">{{ e.name }}</a></td>
+    {% if slip %}
+      <td class="text-end">{{ slip.days_present }}</td><td class="text-end">{{ slip.paid_leave_days }} / {{ slip.unpaid_leave_days }}</td>
+      <td class="text-end num">{{ slip.hours_worked|floatformat:"-2" }}</td><td class="text-end num">{{ slip.overtime_hours|floatformat:"-2" }}</td>
+      <td class="text-end num">{{ slip.base_pay|floatformat:"2g" }}</td><td class="text-end num">{{ slip.overtime_pay|floatformat:"2g" }}</td>
+      <td class="text-end num fw-bold">{{ currency }}{{ slip.net_pay|floatformat:"2g" }}</td>
+      <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{% url 'payslip' slip.pk %}">{% if slip.is_paid %}Paid{% else %}Open{% endif %}</a></td>
+    {% else %}
+      <td class="text-end text-muted">{{ calc.days_present }}</td><td class="text-end text-muted">{{ calc.paid_leave_days }} / {{ calc.unpaid_leave_days }}</td>
+      <td class="text-end text-muted num">{{ calc.hours_worked|floatformat:"-2" }}</td><td class="text-end text-muted num">{{ calc.overtime_hours|floatformat:"-2" }}</td>
+      <td class="text-end text-muted num">{{ calc.base_pay|floatformat:"2g" }}</td><td class="text-end text-muted num">{{ calc.overtime_pay|floatformat:"2g" }}</td>
+      <td class="text-end text-muted">preview</td><td></td>
+    {% endif %}</tr>
+  {% empty %}<tr><td colspan="9" class="text-center text-muted py-4">No active employees.</td></tr>{% endfor %}
+</table></div>
+<div class="card-footer"><form method="post" class="d-flex justify-content-between align-items-center">{% csrf_token %}
+  <input type="hidden" name="year" value="{{ year }}"><input type="hidden" name="month" value="{{ month }}">
+  <span class="small text-muted">Grey rows are previews. Calculate to create payslips (paid ones are never changed).</span>
+  <button class="btn btn-brand">Calculate payslips for {{ period|date:"F Y" }}</button></form></div></div>
+{% endblock %}

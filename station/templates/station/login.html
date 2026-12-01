@@ -1,0 +1,31 @@
+{% extends "station/base.html" %}
+{% load static %}
+{% block title %}Sign in - {{ station_name }}{% endblock %}
+{% block anon %}
+<div class="login-wrap">
+  <div class="login-art">
+    <div class="art-inner">
+      <img class="login-logo" src="{% static 'station/img/logo.svg' %}" alt="">
+      <h2>{{ station_name }}</h2>
+      <p class="opacity-75 mb-4">Sales, stock, suppliers, banking, staff and equipment in one place.</p>
+      <img class="login-photo" src="{% static 'station/img/photos/lpg-plant.jpg' %}" alt="{{ station_name }}: LPG cylinder store and delivery truck">
+      {% if station_address or station_phone %}
+      <p class="small opacity-75 mt-3 mb-0">{% if station_address %}<i class="bi bi-geo-alt-fill"></i> {{ station_address }}{% endif %}{% if station_phone %} &nbsp; <i class="bi bi-telephone-fill"></i> {{ station_phone }}{% endif %}</p>
+      {% endif %}
+    </div>
+  </div>
+  <div class="login-form">
+    <form method="post" style="width:100%;max-width:360px">{% csrf_token %}
+      <h1 class="h3 fw-bold">Welcome back</h1>
+      <p class="text-muted">Sign in to {{ station_name }}</p>
+      {% if form.errors %}<div class="alert alert-danger py-2">Wrong username or password.</div>{% endif %}
+      <label class="form-label">Username</label>
+      <input name="username" class="form-control form-control-lg mb-3" autofocus required autocomplete="username">
+      <label class="form-label">Password</label>
+      <input name="password" type="password" class="form-control form-control-lg mb-4" required autocomplete="current-password">
+      <input type="hidden" name="next" value="{{ next }}">
+      <button class="btn btn-brand btn-lg w-100">Sign in</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

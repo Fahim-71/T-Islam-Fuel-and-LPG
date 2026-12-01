@@ -1,0 +1,29 @@
+{% extends "station/base.html" %}
+{% block title %}Fuel companies{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div><h1>Fuel &amp; LPG companies</h1><p class="sub">What each company says it can deliver. Figures are entered by the team after confirming with the depot, so check the "updated" time.</p></div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'availability' %}" class="btn btn-brand"><i class="bi bi-search"></i> Who can deliver?</a>
+    <a href="{% url 'company_stock' %}" class="btn btn-outline-secondary">Update stock</a>
+    <a href="{% url 'company_create' %}" class="btn btn-outline-secondary">Add company</a>
+  </div>
+</div>
+<div class="row g-3">
+  {% for c in object_list %}
+  <div class="col-lg-6"><div class="card h-100 {% if not c.is_active %}opacity-50{% endif %}">
+    <div class="card-header d-flex justify-content-between"><span><i class="bi {% if c.kind == 'lpg' %}bi-cylinder{% else %}bi-droplet-fill{% endif %} text-brand"></i> {{ c.name }}</span>
+      <span class="badge text-bg-light border">{{ c.get_kind_display }}</span></div>
+    <div class="card-body pb-0 small text-muted">{{ c.depot }} {% if c.phone %}· {{ c.phone }}{% endif %}</div>
+    <table class="table table-sm align-middle mb-0 mt-2">
+      {% for s in c.stocks.all %}<tr>
+        <td>{{ s.get_category_display }}</td>
+        <td class="text-end num {% if s.available_qty == 0 %}text-danger{% endif %}">{{ s.available_qty|floatformat:"-2g" }}</td>
+        <td class="text-end num text-muted">{{ currency }}{{ s.unit_price|floatformat:"2g" }}</td>
+        <td class="small {% if s.is_stale %}text-warning{% else %}text-muted{% endif %}" title="{{ s.note }}">{{ s.updated_at|timesince }} ago</td>
+        <td><a href="{% url 'company_stock' %}?company={{ c.pk }}&category={{ s.category }}">edit</a></td></tr>
+      {% empty %}<tr><td class="text-muted text-center py-3">No stock listed.</td></tr>{% endfor %}
+    </table></div></div>
+  {% empty %}<div class="col-12 text-center text-muted py-5">No companies yet.</div>{% endfor %}
+</div>
+{% endblock %}

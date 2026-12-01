@@ -1,0 +1,31 @@
+{% extends "station/base.html" %}
+{% block title %}Receive stock{% endblock %}
+{% block body %}
+<div class="card shadow-sm" style="max-width:640px">
+  <div class="card-header fw-semibold">Receive stock from supplier</div>
+  <form method="post" class="card-body">{% csrf_token %}
+    {% for e in form.non_field_errors %}<div class="alert alert-danger">{{ e }}</div>{% endfor %}
+    {% for field in form %}
+      <div class="mb-3{% if field.name == 'tank' %} fuel-only{% endif %}">
+        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+        {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+    {% endfor %}
+    <button class="btn btn-warning">Add to stock</button>
+    <a class="btn btn-link" href="{% url 'purchase_list' %}">Cancel</a>
+  </form>
+</div>
+{% endblock %}
+{% block js %}
+{{ tank_products|json_script:"tank-products" }}
+<script>
+  const tankProducts = JSON.parse(document.getElementById('tank-products').textContent);
+  const product = document.getElementById('id_product'), tank = document.getElementById('id_tank');
+  function refresh() {
+    Array.from(tank.options).forEach(o => { if (o.value) o.hidden = !!product.value && tankProducts[o.value] !== Number(product.value); });
+    if (tank.selectedOptions[0] && tank.selectedOptions[0].hidden) tank.value = '';
+  }
+  product.addEventListener('input', refresh); refresh();
+</script>
+{% endblock %}

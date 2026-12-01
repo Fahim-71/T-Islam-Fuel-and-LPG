@@ -1,0 +1,19 @@
+{% extends "station/base.html" %}
+{% block title %}Documents{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div><h1>Documents &amp; licences</h1><p class="sub">Licences, agreements, certificates and insurance, with expiry tracking.</p></div>
+  <a class="btn btn-brand" href="{% url 'document_create' %}"><i class="bi bi-plus-lg"></i> Add document</a>
+</div>
+<form class="mb-3"><select name="category" class="form-select" style="max-width:360px" onchange="this.form.submit()">
+  <option value="">All types</option>{% for v, l in categories %}<option value="{{ v }}" {% if current == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></form>
+<div class="card"><div class="table-responsive"><table class="table table-hover align-middle mb-0">
+  <thead><tr><th>Document</th><th>Type</th><th>Reference</th><th>Issued by</th><th>Expires</th><th>Linked to</th><th></th></tr></thead>
+  {% for d in object_list %}<tr>
+    <td><a href="{% url 'document_update' d.pk %}">{{ d.title }}</a></td><td>{{ d.get_category_display }}</td><td>{{ d.reference_no }}</td><td>{{ d.issued_by }}</td>
+    <td>{% if d.expiry_date %}<span class="badge {% if d.state == 'expired' %}text-bg-danger{% elif d.state == 'soon' %}text-bg-warning{% else %}text-bg-success{% endif %}">{{ d.expiry_date|date:"d M Y" }}</span>{% else %}<span class="text-muted">no expiry</span>{% endif %}</td>
+    <td class="small">{% if d.asset %}{{ d.asset.name }}{% endif %}{% if d.employee %}{{ d.employee.name }}{% endif %}</td>
+    <td>{% if d.file %}<a href="{{ d.file.url }}" target="_blank"><i class="bi bi-download"></i></a>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="7" class="text-center text-muted py-4">No documents yet.</td></tr>{% endfor %}
+</table></div></div>
+{% endblock %}

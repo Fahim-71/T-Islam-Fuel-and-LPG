@@ -1,0 +1,105 @@
+{% extends "station/base.html" %}
+{% load static %}
+{% block title %}Dashboard - {{ station_name }}{% endblock %}
+{% block body %}
+<div class="hero">
+  <img src="{% static 'station/img/photos/fuel-dispenser.jpg' %}" alt="">
+  <div class="inner">
+    <div><h1>{{ station_name }}</h1><p>{{ today|date:"l, d F Y" }}{% if is_manager %} · {{ staff_present }} of {{ staff_total }} staff on duty{% endif %}</p></div>
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="{% url 'sale_create' %}" class="btn btn-brand btn-lg"><i class="bi bi-plus-lg"></i> New sale</a>
+      {% if is_manager %}<a href="{% url 'insights' %}" class="btn btn-outline-light btn-lg"><i class="bi bi-stars"></i> AI insights</a>{% endif %}
+    </div>
+  </div>
+</div>
+
+{% if alerts %}
+<div class="alert alert-danger py-2">
+  <i class="bi bi-exclamation-triangle-fill"></i> <strong>Low stock:</strong>
+  {% for a in alerts %}{{ a.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+  {% if is_manager %}<a href="{% url 'availability' %}" class="alert-link ms-2">Find a supplier &rarr;</a>{% endif %}
+</div>
+{% endif %}
+
+{% if is_manager %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3"><a href="{% url 'bank_list' %}" class="card stat text-decoration-none text-body"><div class="card-body"><div class="small text-muted"><i class="bi bi-bank"></i> Bank balance</div><div class="h5 mb-0 num">{{ currency }}{{ bank_total|floatformat:"2g" }}</div></div></a></div>
+  <div class="col-6 col-xl-3"><a href="{% url 'order_list' %}?status=placed" class="card stat text-decoration-none text-body"><div class="card-body"><div class="small text-muted"><i class="bi bi-cart-check"></i> Open supply orders</div><div class="h5 mb-0">{{ open_orders }}</div></div></a></div>
+  <div class="col-6 col-xl-3"><a href="{% url 'leave_list' %}?status=pending" class="card stat text-decoration-none text-body"><div class="card-body"><div class="small text-muted"><i class="bi bi-calendar-x"></i> Leave to approve</div><div class="h5 mb-0">{{ pending_leave }}</div></div></a></div>
+  <div class="col-6 col-xl-3"><a href="{% url 'resources' %}" class="card stat text-decoration-none text-body"><div class="card-body"><div class="small text-muted"><i class="bi bi-tools"></i> Equipment &amp; documents</div><div class="h5 mb-0">{{ attention|length }} need attention</div></div></a></div>
+</div>
+{% if attention %}<div class="card mb-3"><div class="list-group list-group-flush">{% for level, text, url in attention %}<a href="{{ url }}" class="list-group-item list-group-item-action py-2"><i class="bi bi-exclamation-triangle-fill {% if level == 'danger' %}text-danger{% else %}text-warning{% endif %}"></i> {{ text }}</a>{% endfor %}</div></div>{% endif %}
+{% endif %}
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3"><div class="card stat shadow-sm"><div class="card-body">
+    <div class="text-muted small">Today's sales ({{ today_count }})</div>
+    <div class="h4 mb-0 num">{{ currency }}{{ today_total|floatformat:"2g" }}</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card stat shadow-sm"><div class="card-body">
+    <div class="text-muted small">Cash / card / mobile in</div>
+    <div class="h4 mb-0 num">{{ currency }}{{ cash_in|floatformat:"2g" }}</div>
+    <div class="small text-muted">on credit: {{ currency }}{{ credit_given|floatformat:"2g" }}</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card stat shadow-sm"><div class="card-body">
+    <div class="text-muted small">Expenses today</div>
+    <div class="h4 mb-0 num">{{ currency }}{{ expenses_today|floatformat:"2g" }}</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card stat shadow-sm"><div class="card-body">
+    <div class="text-muted small">Customers owe us</div>
+    <div class="h4 mb-0 num">{{ currency }}{{ receivable|floatformat:"2g" }}</div></div></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card shadow-sm mb-3"><div class="card-header fw-semibold">Fuel tanks</div>
+      <div class="card-body">
+        {% for t in tanks %}
+        <div class="mb-3">
+          <div class="d-flex justify-content-between small">
+            <span><strong>{{ t.name }}</strong> - {{ t.product }}</span>
+            <span class="num">{{ t.level|floatformat:"0g" }} / {{ t.capacity|floatformat:"0g" }} L</span>
+          </div>
+          <div class="progress" style="height:14px">
+            <div class="progress-bar {% if t.is_low %}bg-danger{% elif t.percent < 40 %}bg-warning{% else %}bg-success{% endif %}" style="width:{{ t.percent }}%"></div>
+          </div>
+        </div>
+        {% empty %}<p class="text-muted mb-0">No tanks yet. <a href="{% url 'tank_create' %}">Add one</a>.</p>{% endfor %}
+        <hr>
+        <div class="row">
+          {% for p in lpg %}
+          <div class="col-6"><div class="small text-muted">{{ p.name }}</div>
+            <span class="h5 num {% if p.is_low %}text-danger{% endif %}">{{ p.stock|floatformat:"-2g" }}</span> full
+            <span class="text-muted small">/ {{ p.empty_stock|floatformat:"-2g" }} empty</span></div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    <div class="card shadow-sm"><div class="card-header fw-semibold">Last 7 days</div>
+      <div class="card-body"><div class="d-flex align-items-end gap-2" style="height:140px">
+        {% for day, amount, pct in week %}
+        <div class="flex-fill text-center small" title="{{ currency }}{{ amount|floatformat:'2g' }}">
+          <div class="bar" style="height:{{ pct }}px"></div>
+          <div class="text-muted" style="font-size:.7rem">{{ day|date:"D" }}</div>
+        </div>{% endfor %}
+      </div></div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card shadow-sm mb-3"><div class="card-header fw-semibold">Today by product</div>
+      <table class="table table-sm mb-0">
+        {% for r in by_product %}<tr><td>{{ r.product__name }}</td>
+          <td class="text-end num">{{ r.qty|floatformat:"-2g" }} {{ r.product__unit }}</td>
+          <td class="text-end num">{{ currency }}{{ r.amount|floatformat:"2g" }}</td></tr>
+        {% empty %}<tr><td class="text-muted">No sales yet today.</td></tr>{% endfor %}
+      </table>
+    </div>
+    <div class="card shadow-sm"><div class="card-header fw-semibold">Recent sales</div>
+      <div class="list-group list-group-flush">
+        {% for s in recent %}
+        <a href="{% url 'sale_detail' s.pk %}" class="list-group-item list-group-item-action d-flex justify-content-between {% if s.is_void %}text-decoration-line-through text-muted{% endif %}">
+          <span>{{ s.created_at|date:"H:i" }} · {{ s.product }} · {{ s.quantity|floatformat:"-2g" }}</span>
+          <span class="num">{{ currency }}{{ s.total|floatformat:"2g" }}</span></a>
+        {% empty %}<div class="list-group-item text-muted">Nothing yet.</div>{% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

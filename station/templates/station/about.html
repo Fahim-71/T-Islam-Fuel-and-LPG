@@ -1,0 +1,34 @@
+{% extends "station/base.html" %}
+{% load static %}
+{% block title %}Our station{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div><h1>{{ station_name }}</h1><p class="sub">Petrol, octane, diesel and LPG{% if station_address %} · {{ station_address }}{% endif %}</p></div>
+  {% if map_link %}<a class="btn btn-brand" href="{{ map_link }}" target="_blank" rel="noopener"><i class="bi bi-geo-alt-fill"></i> Open in Google Maps</a>{% endif %}
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-6 col-xl-4"><figure class="photo-card"><img src="{% static 'station/img/photos/fuel-dispenser.jpg' %}" alt="Fuel dispenser under the blue canopy"><figcaption>Fuel dispenser and canopy</figcaption></figure></div>
+  <div class="col-md-6 col-xl-4"><figure class="photo-card"><img src="{% static 'station/img/photos/lpg-plant.jpg' %}" alt="LPG cylinder store and delivery truck"><figcaption>LPG cylinder store and delivery truck</figcaption></figure></div>
+  <div class="col-md-6 col-xl-4"><figure class="photo-card photo-tall"><img src="{% static 'station/img/photos/lpg-night.jpg' %}" alt="LPG dispenser at night with the station signboard"><figcaption>LPG filling dispenser at night</figcaption></figure></div>
+</div>
+
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">Location
+    {% if map_link %}<a class="small" href="{{ map_link }}" target="_blank" rel="noopener">View larger map</a>{% endif %}</div>
+  {% if map_embed %}
+  <iframe class="map-frame" src="{{ map_embed }}" title="Map showing {{ station_name }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+  {% else %}
+  <div class="card-body text-center text-muted py-5">
+    <i class="bi bi-geo-alt fs-1"></i>
+    <p class="mb-1 mt-2">The station location has not been set yet.</p>
+    <p class="small mb-0">Add <code>STATION_MAP_QUERY</code> (coordinates like <code>24.8949,91.8687</code> or the address), and optionally <code>STATION_ADDRESS</code>, <code>STATION_PHONE</code> and <code>STATION_MAP_LINK</code> to the <code>.env</code> file, then restart the server.</p>
+  </div>
+  {% endif %}
+  {% if station_address or station_phone %}
+  <div class="card-body border-top d-flex flex-wrap gap-4">
+    {% if station_address %}<div><i class="bi bi-geo-alt text-brand"></i> {{ station_address }}</div>{% endif %}
+    {% if station_phone %}<div><i class="bi bi-telephone text-brand"></i> {{ station_phone }}</div>{% endif %}
+  </div>{% endif %}
+</div>
+{% endblock %}

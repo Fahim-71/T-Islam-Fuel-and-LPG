@@ -1,0 +1,31 @@
+{% extends "station/base.html" %}
+{% block title %}Payslip{% endblock %}
+{% block body %}
+<div class="card" style="max-width:640px"><div class="card-body">
+  <div class="text-center mb-3"><h2 class="h5 mb-0">{{ station_name }}</h2><div class="text-muted small">Payslip - {{ object.period|date:"F Y" }}</div></div>
+  <table class="table table-sm">
+    <tr><th>Employee</th><td>{{ object.employee.name }} ({{ object.employee.code }})</td></tr>
+    <tr><th>Role</th><td>{{ object.employee.get_role_display }}</td></tr>
+    <tr><th>Days worked</th><td>{{ object.days_present }}</td></tr>
+    <tr><th>Leave days (paid / unpaid)</th><td>{{ object.paid_leave_days }} / {{ object.unpaid_leave_days }}</td></tr>
+    <tr><th>Hours worked (overtime)</th><td class="num">{{ object.hours_worked|floatformat:"-2" }} ({{ object.overtime_hours|floatformat:"-2" }})</td></tr>
+    <tr><th>Base pay</th><td class="num">{{ currency }}{{ object.base_pay|floatformat:"2g" }}</td></tr>
+    <tr><th>Overtime pay</th><td class="num">{{ currency }}{{ object.overtime_pay|floatformat:"2g" }}</td></tr>
+    <tr><th>Bonus</th><td class="num">+ {{ currency }}{{ object.bonus|floatformat:"2g" }}</td></tr>
+    <tr><th>Deductions</th><td class="num">- {{ currency }}{{ object.deductions|floatformat:"2g" }}</td></tr>
+    <tr class="table-light"><th>Net pay</th><td class="num fw-bold fs-5">{{ currency }}{{ object.net_pay|floatformat:"2g" }}</td></tr>
+    {% if object.is_paid %}<tr><th>Paid on</th><td>{{ object.paid_on|date:"d M Y" }}</td></tr>{% endif %}
+  </table>
+  <div class="no-print">
+    {% if not object.is_paid %}
+    <form method="post" class="row g-2 align-items-end mb-3">{% csrf_token %}
+      {% for e in form.non_field_errors %}<div class="alert alert-danger">{{ e }}</div>{% endfor %}
+      <div class="col">{{ form.bonus.label_tag }}{{ form.bonus }}</div><div class="col">{{ form.deductions.label_tag }}{{ form.deductions }}</div>
+      <div class="col-auto"><button class="btn btn-outline-secondary">Update</button></div></form>
+    <form method="post" action="{% url 'payslip_pay' object.pk %}" class="d-inline" onsubmit="return confirm('Mark as paid? It will be added to expenses.')">{% csrf_token %}<button class="btn btn-success">Mark paid</button></form>
+    {% endif %}
+    <button class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>
+    <a class="btn btn-link" href="{% url 'payroll' %}?year={{ object.year }}&month={{ object.month }}">Back</a>
+  </div>
+</div></div>
+{% endblock %}

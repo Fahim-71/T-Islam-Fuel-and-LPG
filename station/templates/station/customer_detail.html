@@ -1,0 +1,30 @@
+{% extends "station/base.html" %}
+{% block title %}{{ object.name }}{% endblock %}
+{% block body %}
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div><h1 class="h4 mb-0">{{ object.name }}</h1><div class="text-muted">{{ object.phone }} {{ object.address }}</div></div>
+  <div>
+    {% if object.balance > 0 %}<a class="btn btn-success" href="{% url 'customer_pay' object.pk %}">Receive payment</a>{% endif %}
+    <a class="btn btn-warning" href="{% url 'sale_create' %}?customer={{ object.pk }}">New sale</a>
+    {% if is_manager %}<a class="btn btn-outline-secondary" href="{% url 'customer_update' object.pk %}">Edit</a>{% endif %}
+  </div>
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-md-4"><div class="card stat"><div class="card-body"><div class="small text-muted">Owes</div><div class="h4 num {% if object.balance > 0 %}text-danger{% endif %}">{{ currency }}{{ object.balance|floatformat:"2g" }}</div></div></div></div>
+  <div class="col-md-4"><div class="card stat"><div class="card-body"><div class="small text-muted">Credit limit</div><div class="h4 num">{{ currency }}{{ object.credit_limit|floatformat:"2g" }}</div></div></div></div>
+  <div class="col-md-4"><div class="card stat"><div class="card-body"><div class="small text-muted">Can still borrow</div><div class="h4 num">{{ currency }}{{ object.credit_available|floatformat:"2g" }}</div></div></div></div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-7"><div class="card shadow-sm"><div class="card-header fw-semibold">Purchases</div>
+    <table class="table table-sm mb-0">
+      {% for s in sales %}<tr><td><a href="{% url 'sale_detail' s.pk %}">{{ s.invoice_no }}</a></td><td>{{ s.created_at|date:"d M Y" }}</td><td>{{ s.product }} × {{ s.quantity|floatformat:"-2g" }}</td>
+        <td class="text-end num">{{ currency }}{{ s.total|floatformat:"2g" }}</td><td>{{ s.get_payment_method_display }}</td></tr>
+      {% empty %}<tr><td class="text-muted text-center py-3">No sales.</td></tr>{% endfor %}
+    </table></div></div>
+  <div class="col-lg-5"><div class="card shadow-sm"><div class="card-header fw-semibold">Payments received</div>
+    <table class="table table-sm mb-0">
+      {% for p in payments %}<tr><td>{{ p.created_at|date:"d M Y" }}</td><td class="num text-success">{{ currency }}{{ p.amount|floatformat:"2g" }}</td><td>{{ p.get_method_display }}</td><td class="text-muted small">{{ p.note }}</td></tr>
+      {% empty %}<tr><td class="text-muted text-center py-3">No payments.</td></tr>{% endfor %}
+    </table></div></div>
+</div>
+{% endblock %}

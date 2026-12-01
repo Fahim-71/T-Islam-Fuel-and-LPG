@@ -1,0 +1,19 @@
+{% extends "station/base.html" %}
+{% block title %}Purchases{% endblock %}
+{% block body %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 mb-0">Purchases (stock received)</h1>
+  <a href="{% url 'purchase_create' %}" class="btn btn-warning"><i class="bi bi-plus-lg"></i> Receive stock</a>
+</div>
+<div class="card shadow-sm"><div class="table-responsive">
+<table class="table table-hover align-middle mb-0">
+  <thead class="table-light"><tr><th>Date</th><th>Supplier</th><th>Product</th><th>Tank</th><th class="text-end">Qty</th><th class="text-end">Cost/unit</th><th class="text-end">Total</th><th class="text-end">Due</th><th>Ref</th></tr></thead>
+  {% for p in object_list %}<tr>
+    <td>{{ p.date|date:"d M Y" }}</td><td>{{ p.supplier }}</td><td>{{ p.product }}</td><td>{{ p.tank.name|default:"-" }}</td>
+    <td class="text-end num">{{ p.quantity|floatformat:"-2g" }}</td><td class="text-end num">{{ p.unit_cost|floatformat:"2g" }}</td>
+    <td class="text-end num">{{ currency }}{{ p.total|floatformat:"2g" }}</td>
+    <td class="text-end num {% if p.due > 0 %}text-danger{% endif %}">{{ currency }}{{ p.due|floatformat:"2g" }}</td><td>{{ p.reference }}</td></tr>
+  {% empty %}<tr><td colspan="9" class="text-center text-muted py-4">No purchases recorded.</td></tr>{% endfor %}
+</table></div></div>
+<div class="mt-3">{% include "station/_pagination.html" %}</div>
+{% endblock %}

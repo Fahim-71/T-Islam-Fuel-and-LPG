@@ -1,0 +1,49 @@
+{% extends "station/base.html" %}
+{% block title %}New supply order{% endblock %}
+{% block body %}
+<div class="row"><div class="col-lg-7 col-xl-6">
+<div class="card">
+  <div class="card-header">Order fuel or LPG from a company</div>
+  <form method="post" class="card-body">{% csrf_token %}
+    {% for e in form.non_field_errors %}<div class="alert alert-danger">{{ e }}</div>{% endfor %}
+    {% for f in form %}
+      <div class="mb-3{% if f.name == 'tank' %} fuel-only{% endif %}">
+        <label class="form-label" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}
+        {% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}
+        {% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+    {% endfor %}
+    <div class="alert alert-secondary" id="quote">Choose a company and product to see its stock and price.</div>
+    <button class="btn btn-brand">Place order</button>
+    <a class="btn btn-link" href="{% url 'order_list' %}">Cancel</a>
+  </form>
+</div></div></div>
+{% endblock %}
+{% block js %}
+{{ tank_products|json_script:"tank-products" }}
+{{ stocks|json_script:"stocks" }}
+{{ product_categories|json_script:"product-categories" }}
+<script>
+  const tankProducts = JSON.parse(document.getElementById('tank-products').textContent);
+  const stocks = JSON.parse(document.getElementById('stocks').textContent);
+  const cats = JSON.parse(document.getElementById('product-categories').textContent);
+  const $ = (id) => document.getElementById(id);
+  const company = $('id_company'), product = $('id_product'), tank = $('id_tank'), qty = $('id_quantity');
+  function refresh() {
+    const cat = cats[product.value];
+    document.querySelectorAll('.fuel-only').forEach(e => e.style.display = (!cat || cat !== 'lpg') ? '' : 'none');
+    Array.from(tank.options).forEach(o => { if (o.value) o.hidden = !!product.value && tankProducts[o.value] !== Number(product.value); });
+    if (tank.selectedOptions[0] && tank.selectedOptions[0].hidden) tank.value = '';
+    const s = stocks[company.value + ':' + cat];
+    const box = $('quote');
+    if (!company.value || !product.value) { box.textContent = 'Choose a company and product to see its stock and price.'; return; }
+    if (!s) { box.className = 'alert alert-danger'; box.textContent = 'This company has no stock listed for that product.'; return; }
+    const q = parseFloat(qty.value || 0), price = parseFloat(s.price), avail = parseFloat(s.qty);
+    const total = (q * price).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    box.className = 'alert ' + (q > avail ? 'alert-danger' : 'alert-secondary');
+    box.innerHTML = 'Available: <strong>' + avail.toLocaleString() + '</strong> at {{ currency }}' + price.toFixed(2) + ' per unit' +
+      (q ? ' &mdash; order total <strong>{{ currency }}' + total + '</strong>' + (q > avail ? ' (more than available!)' : '') : '');
+  }
+  [company, product, tank, qty].forEach(e => e.addEventListener('input', refresh)); refresh();
+</script>
+{% endblock %}

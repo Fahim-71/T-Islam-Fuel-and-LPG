@@ -1,0 +1,84 @@
+{% extends "station/base.html" %}
+{% block title %}AI insights{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div><h1><i class="bi bi-stars text-brand"></i> AI insights</h1>
+    <p class="sub">Forecasts and alerts calculated from your own sales and stock, plus an assistant you can ask questions in plain language.</p></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-7">
+    <div class="card mb-3"><div class="card-header">Alerts &amp; recommendations</div>
+      <div class="list-group list-group-flush">
+        {% for i in insights %}
+        <{% if i.url %}a href="{{ i.url }}" class="list-group-item list-group-item-action"{% else %}div class="list-group-item"{% endif %}>
+          <div class="d-flex gap-3">
+            <i class="bi {% if i.severity == 'danger' %}bi-exclamation-octagon-fill text-danger{% elif i.severity == 'warning' %}bi-exclamation-triangle-fill text-warning{% elif i.severity == 'success' %}bi-check-circle-fill text-success{% else %}bi-info-circle-fill text-primary{% endif %} fs-5"></i>
+            <div><div class="fw-semibold">{{ i.title }}</div><div class="small text-muted">{{ i.detail }}</div></div>
+          </div>
+        </{% if i.url %}a{% else %}div{% endif %}>
+        {% endfor %}
+      </div></div>
+
+    <div class="card mb-3"><div class="card-header">Stock outlook <span class="small text-muted fw-normal">- based on the last 14 days of sales</span></div>
+      <div class="table-responsive"><table class="table align-middle mb-0">
+        <thead><tr><th>Item</th><th class="text-end">In stock</th><th class="text-end">Uses / day</th><th class="text-end">Days left</th><th class="text-end">Suggested order</th></tr></thead>
+        {% for r in stock %}<tr>
+          <td>{{ r.name }}<div class="small text-muted">{{ r.product }}</div></td>
+          <td class="text-end num">{{ r.level|floatformat:"0g" }} {{ r.unit }}</td>
+          <td class="text-end num">{{ r.rate|floatformat:"0g" }}</td>
+          <td class="text-end"><span class="badge {% if r.state == 'danger' %}text-bg-danger{% elif r.state == 'warning' %}text-bg-warning{% else %}text-bg-success{% endif %}">{% if r.days_left is None %}no sales{% else %}{{ r.days_left|floatformat:"1" }} d{% endif %}</span></td>
+          <td class="text-end num">{% if r.suggested %}{{ r.suggested|floatformat:"0g" }} {{ r.unit }}{% if r.best %}<div class="small text-muted">{{ r.best.stock.company.name }}</div>{% endif %}{% else %}-{% endif %}</td></tr>
+        {% empty %}<tr><td colspan="5" class="text-center text-muted py-4">Add tanks and sales to see forecasts.</td></tr>{% endfor %}
+      </table></div></div>
+
+    <div class="card"><div class="card-header d-flex justify-content-between">Next 7 days - expected sales <span class="num fw-normal">{{ currency }}{{ forecast_total|floatformat:"0g" }}</span></div>
+      <div class="card-body">{% if forecast %}<div class="d-flex align-items-end gap-2" style="height:150px">
+        {% for d, v, pct in forecast %}<div class="flex-fill text-center" title="{{ currency }}{{ v|floatformat:'0g' }}"><div class="bar bar-forecast" style="height:calc({{ pct }} * 1.2px)"></div><div class="text-muted" style="font-size:.7rem">{{ d|date:"D d" }}</div></div>{% endfor %}
+      </div><p class="small text-muted mt-2 mb-0">Same weekdays over the last 4 weeks, adjusted for this week's trend. An estimate, not a promise.</p>
+      {% else %}<p class="text-muted mb-0">Needs at least a week of sales history.</p>{% endif %}</div></div>
+  </div>
+
+  <div class="col-xl-5">
+    <div class="card chat-card">
+      <div class="card-header d-flex justify-content-between align-items-center"><span><i class="bi bi-chat-dots text-brand"></i> Ask the assistant</span>
+        {% if ai_enabled %}<button class="btn btn-sm btn-link text-muted" id="clear">Clear</button>{% endif %}</div>
+      {% if ai_enabled %}
+      <div id="chat" class="chat-log"><div class="msg bot">Hello! Ask me about sales, stock, suppliers, customers or what needs attention. I answer from your station's data.</div></div>
+      <div class="px-3 pb-2 d-flex flex-wrap gap-1">{% for e in examples %}<button type="button" class="btn btn-sm btn-outline-secondary example">{{ e }}</button>{% endfor %}</div>
+      <form id="ask-form" class="card-footer d-flex gap-2"><input id="q" class="form-control" maxlength="500" placeholder="Ask a question..." autocomplete="off"><button class="btn btn-brand" id="send">Send</button></form>
+      <div class="px-3 pb-3 small text-muted">Answers come from {{ ai_model }}. A summary of your station data (sales, stock, prices, bank balances, top debtors' names) is sent to Anthropic with each question. Phone numbers, IDs and account numbers are not.</div>
+      {% else %}
+      <div class="card-body text-center py-5">
+        <i class="bi bi-plug fs-1 text-muted"></i>
+        <h2 class="h6 mt-2">The assistant is switched off</h2>
+        <p class="small text-muted mb-0">Set the <code>ANTHROPIC_API_KEY</code> environment variable and restart the server to turn it on. The alerts and forecasts on this page work without it.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block js %}
+{% if ai_enabled %}
+<script>
+  const chat = document.getElementById('chat'), form = document.getElementById('ask-form'), input = document.getElementById('q'), send = document.getElementById('send');
+  const csrf = document.querySelector('[name=csrfmiddlewaretoken]') ? document.querySelector('[name=csrfmiddlewaretoken]').value : '{{ csrf_token }}';
+  function add(text, cls) { const d = document.createElement('div'); d.className = 'msg ' + cls; d.textContent = text; chat.appendChild(d); chat.scrollTop = chat.scrollHeight; return d; }
+  async function ask(q) {
+    add(q, 'me'); const wait = add('Thinking...', 'bot wait'); send.disabled = true; input.value = '';
+    try {
+      const r = await fetch('{% url "ai_ask" %}', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf}, body: JSON.stringify({question: q})});
+      const data = await r.json(); wait.remove();
+      add(r.ok ? data.answer : (data.error || 'Something went wrong.'), r.ok ? 'bot' : 'bot err');
+    } catch (e) { wait.remove(); add('Could not reach the server.', 'bot err'); }
+    send.disabled = false; input.focus();
+  }
+  form.addEventListener('submit', e => { e.preventDefault(); const q = input.value.trim(); if (q) ask(q); });
+  document.querySelectorAll('.example').forEach(b => b.addEventListener('click', () => ask(b.textContent)));
+  document.getElementById('clear').addEventListener('click', async () => {
+    await fetch('{% url "ai_clear" %}', {method: 'POST', headers: {'X-CSRFToken': csrf}}); chat.innerHTML = ''; add('Conversation cleared.', 'bot');
+  });
+</script>
+{% endif %}
+{% endblock %}

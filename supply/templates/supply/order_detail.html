@@ -1,0 +1,44 @@
+{% extends "station/base.html" %}
+{% block title %}{{ object.number }}{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div><h1>{{ object.number }}</h1><p class="sub">{{ object.company }} · {{ object.created_at|date:"d M Y H:i" }}</p></div>
+  <span class="badge fs-6 {% if object.status == 'delivered' %}text-bg-success{% elif object.status == 'cancelled' %}text-bg-secondary{% elif object.status == 'paid' %}text-bg-info{% else %}text-bg-warning{% endif %}">{{ object.get_status_display }}</span>
+</div>
+<div class="row g-3">
+  <div class="col-lg-6"><div class="card"><div class="card-header">Order</div>
+    <table class="table mb-0">
+      <tr><th>Company</th><td>{{ object.company }} <span class="text-muted small">{{ object.company.depot }}</span></td></tr>
+      <tr><th>Product</th><td>{{ object.product }}</td></tr>
+      <tr><th>Quantity</th><td class="num">{{ object.quantity|floatformat:"-2g" }} {{ object.product.unit }}</td></tr>
+      <tr><th>Unit price</th><td class="num">{{ currency }}{{ object.unit_price|floatformat:"2g" }}</td></tr>
+      <tr class="table-light"><th>Total</th><td class="num fw-bold">{{ currency }}{{ object.total|floatformat:"2g" }}</td></tr>
+      {% if object.tank %}<tr><th>Unload into</th><td>{{ object.tank.name }}</td></tr>{% endif %}
+      {% if object.expected_delivery %}<tr><th>Expected</th><td>{{ object.expected_delivery|date:"d M Y" }}</td></tr>{% endif %}
+      {% if object.note %}<tr><th>Note</th><td>{{ object.note }}</td></tr>{% endif %}
+    </table></div></div>
+  <div class="col-lg-6"><div class="card"><div class="card-header">Payment</div>
+    <table class="table mb-0">
+      <tr><th>Bank account</th><td><a href="{% url 'bank_detail' object.bank_account.pk %}">{{ object.bank_account }}</a></td></tr>
+      <tr><th>Method</th><td>{{ object.get_payment_method_display }}</td></tr>
+      <tr><th>Reference</th><td>{{ object.bank_reference|default:"-" }}</td></tr>
+      <tr><th>Paid</th><td>{{ object.paid_at|date:"d M Y H:i"|default:"-" }}</td></tr>
+      <tr><th>Delivered</th><td>{{ object.delivered_at|date:"d M Y H:i"|default:"-" }}</td></tr>
+    </table>
+    <div class="card-body border-top">
+      {% if object.status == 'placed' %}
+      <form method="post" action="{% url 'order_pay' object.pk %}" class="mb-2">{% csrf_token %}
+        <label class="form-label small">{{ pay_form.reference.label }}</label>{{ pay_form.reference }}
+        <div class="form-text mb-2">{{ pay_form.reference.help_text }} {{ currency }}{{ object.total|floatformat:"2g" }} will be taken from the account balance.</div>
+        <button class="btn btn-brand"><i class="bi bi-bank"></i> Pay now</button>
+      </form>
+      {% elif object.status == 'paid' %}
+      <form method="post" action="{% url 'order_deliver' object.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-success"><i class="bi bi-truck"></i> Mark delivered &amp; add to stock</button></form>
+      {% endif %}
+      {% if object.status == 'placed' or object.status == 'paid' %}
+      <form method="post" action="{% url 'order_cancel' object.pk %}" class="d-inline" onsubmit="return confirm('Cancel this order?{% if object.status == 'paid' %} The money will be refunded to the account.{% endif %}')">{% csrf_token %}<button class="btn btn-outline-danger">Cancel order</button></form>
+      {% endif %}
+      {% if object.purchase %}<a class="btn btn-outline-secondary" href="{% url 'purchase_list' %}">View purchase record</a>{% endif %}
+    </div></div></div>
+</div>
+{% endblock %}

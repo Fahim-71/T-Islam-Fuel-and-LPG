@@ -1,0 +1,27 @@
+{% extends "station/base.html" %}
+{% block title %}Bank accounts{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div><h1>Bank accounts</h1><p class="sub">Accounts used to pay fuel and LPG companies. Total balance <strong class="num">{{ currency }}{{ total|floatformat:"2g" }}</strong></p></div>
+  <a href="{% url 'bank_create' %}" class="btn btn-brand"><i class="bi bi-plus-lg"></i> Add account</a>
+</div>
+<div class="row g-3">
+  {% for a in object_list %}
+  <div class="col-md-6 col-xl-4">
+    <a href="{% url 'bank_detail' a.pk %}" class="bank-card text-decoration-none {% if not a.is_active %}opacity-50{% endif %}">
+      <div class="d-flex justify-content-between align-items-start">
+        <div><div class="bank-name">{{ a.bank.name }}</div><div class="small opacity-75">{{ a.branch }}</div></div>
+        <i class="bi bi-bank2 fs-3 opacity-75"></i>
+      </div>
+      <div class="bank-number">{{ a.account_number }}</div>
+      <div class="d-flex justify-content-between align-items-end">
+        <div class="small">{{ a.account_name }}</div>
+        <div class="text-end"><div class="small opacity-75">Balance</div><div class="h5 mb-0 num">{{ currency }}{{ a.balance|floatformat:"2g" }}</div></div>
+      </div>
+    </a>
+  </div>
+  {% empty %}<div class="col-12"><div class="card"><div class="card-body text-center text-muted py-5">No bank accounts yet. Add the station's account to start ordering stock.</div></div></div>{% endfor %}
+</div>
+<p class="text-muted small mt-4">Supported banks: {% for b in banks %}{{ b.name }}{% if not forloop.last %}, {% endif %}{% endfor %}.
+This is a ledger inside the system: payments are recorded here, but nothing is sent to a bank automatically.</p>
+{% endblock %}

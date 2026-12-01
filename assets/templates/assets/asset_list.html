@@ -1,0 +1,19 @@
+{% extends "station/base.html" %}
+{% block title %}Equipment{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div><h1>Equipment</h1><p class="sub">Dispensers, tanks, electric boards, generators and everything else on site.</p></div>
+  <div class="d-flex gap-2"><a class="btn btn-outline-secondary" href="{% url 'resources' %}">Overview</a><a class="btn btn-brand" href="{% url 'asset_create' %}"><i class="bi bi-plus-lg"></i> Add</a></div>
+</div>
+<form class="mb-3 d-flex gap-2"><select name="category" class="form-select" style="max-width:320px" onchange="this.form.submit()">
+  <option value="">All categories</option>{% for v, l in categories %}<option value="{{ v }}" {% if current == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></form>
+<div class="card"><div class="table-responsive"><table class="table table-hover align-middle mb-0">
+  <thead><tr><th>Name</th><th>Type</th><th>Make / model</th><th>Rating</th><th>Status</th><th>Next service</th></tr></thead>
+  {% for a in object_list %}<tr>
+    <td><a href="{% url 'asset_detail' a.pk %}">{{ a.name }}</a><div class="small text-muted">{{ a.location }}</div></td>
+    <td>{{ a.get_category_display }}</td><td>{{ a.make }} {{ a.model_no }}</td><td class="small">{{ a.rating }}</td>
+    <td><span class="badge {% if a.status == 'working' %}text-bg-success{% elif a.status == 'needs_repair' %}text-bg-warning{% else %}text-bg-danger{% endif %}">{{ a.get_status_display }}</span></td>
+    <td>{% if a.next_service %}<span class="{% if a.service_state == 'overdue' %}text-danger fw-bold{% elif a.service_state == 'soon' %}text-warning{% endif %}">{{ a.next_service|date:"d M Y" }}</span>{% else %}<span class="text-muted">-</span>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="6" class="text-center text-muted py-4">Nothing here yet.</td></tr>{% endfor %}
+</table></div></div>
+{% endblock %}

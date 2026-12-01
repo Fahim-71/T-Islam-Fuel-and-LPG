@@ -1,0 +1,56 @@
+{% extends "station/base.html" %}
+{% block title %}New sale{% endblock %}
+{% block body %}
+<div class="row"><div class="col-lg-7 col-xl-6">
+<div class="card shadow-sm">
+  <div class="card-header fw-semibold">New sale</div>
+  <form method="post" class="card-body" id="sale-form">{% csrf_token %}
+    {% for e in form.non_field_errors %}<div class="alert alert-danger">{{ e }}</div>{% endfor %}
+    {% for field in form %}
+      <div class="mb-3{% if field.name == 'pump' %} fuel-only{% endif %}{% if field.name == 'cylinder_exchange' %} lpg-only form-check{% endif %}">
+        {% if field.name == 'cylinder_exchange' %}
+          {{ field }} <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {% else %}
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+        {% endif %}
+        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+        {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+    {% endfor %}
+    <div class="alert alert-secondary d-flex justify-content-between align-items-center">
+      <span>Total to pay</span><span class="h4 mb-0 num" id="total">{{ currency }}0.00</span>
+    </div>
+    <button class="btn btn-warning">Record sale</button>
+    <a class="btn btn-link" href="{% url 'dashboard' %}">Cancel</a>
+  </form>
+</div>
+</div></div>
+{% endblock %}
+{% block js %}
+{{ prices|json_script:"prices" }}
+{{ fuel_ids|json_script:"fuel-ids" }}
+{{ pump_products|json_script:"pump-products" }}
+<script>
+  const prices = JSON.parse(document.getElementById('prices').textContent);
+  const fuelIds = JSON.parse(document.getElementById('fuel-ids').textContent);
+  const pumpProducts = JSON.parse(document.getElementById('pump-products').textContent);
+  const $ = (id) => document.getElementById(id);
+  const product = $('id_product'), pump = $('id_pump'), qty = $('id_quantity');
+
+  function refresh() {
+    const isFuel = fuelIds.includes(Number(product.value));
+    document.querySelectorAll('.fuel-only').forEach(e => e.style.display = isFuel || !product.value ? '' : 'none');
+    document.querySelectorAll('.lpg-only').forEach(e => e.style.display = isFuel || !product.value ? 'none' : '');
+    // only offer pumps that dispense the chosen product
+    Array.from(pump.options).forEach(o => {
+      if (!o.value) return;
+      o.hidden = !!product.value && pumpProducts[o.value] !== Number(product.value);
+    });
+    if (pump.selectedOptions[0] && pump.selectedOptions[0].hidden) pump.value = '';
+    const price = parseFloat(prices[product.value] || 0), q = parseFloat(qty.value || 0);
+    $('total').textContent = '{{ currency }}' + (price * q).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  }
+  [product, pump, qty].forEach(e => e.addEventListener('input', refresh));
+  refresh();
+</script>
+{% endblock %}

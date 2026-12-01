@@ -1,0 +1,41 @@
+{% extends "station/base.html" %}
+{% block title %}{{ object.name }}{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div><h1>{{ object.name }}</h1><p class="sub">{{ object.get_category_display }}{% if object.location %} · {{ object.location }}{% endif %}</p></div>
+  <div class="d-flex gap-2 align-items-center">
+    <span class="badge fs-6 {% if object.status == 'working' %}text-bg-success{% elif object.status == 'needs_repair' %}text-bg-warning{% else %}text-bg-danger{% endif %}">{{ object.get_status_display }}</span>
+    <a class="btn btn-brand" href="{% url 'asset_update' object.pk %}">Edit</a></div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="card mb-3"><div class="card-header">Details</div><table class="table table-sm mb-0">
+      <tr><th>Make</th><td>{{ object.make|default:"-" }}</td></tr><tr><th>Model</th><td>{{ object.model_no|default:"-" }}</td></tr>
+      <tr><th>Serial</th><td>{{ object.serial_no|default:"-" }}</td></tr><tr><th>Rating</th><td>{{ object.rating|default:"-" }}</td></tr>
+      <tr><th>Installed</th><td>{{ object.installed_on|date:"d M Y"|default:"-" }}</td></tr>
+      <tr><th>Warranty</th><td>{% if object.warranty_until %}{{ object.warranty_until|date:"d M Y" }} {% if object.warranty_active %}<span class="badge text-bg-success">active</span>{% else %}<span class="badge text-bg-secondary">ended</span>{% endif %}{% else %}-{% endif %}</td></tr>
+      <tr><th>Last service</th><td>{{ object.last_service|date:"d M Y"|default:"-" }}</td></tr>
+      <tr><th>Next service</th><td class="{% if object.service_state == 'overdue' %}text-danger fw-bold{% endif %}">{{ object.next_service|date:"d M Y"|default:"-" }}</td></tr>
+    </table>{% if object.specs %}<div class="card-body border-top small" style="white-space:pre-line">{{ object.specs }}</div>{% endif %}</div>
+    <div class="card"><div class="card-header d-flex justify-content-between">Documents <a href="{% url 'document_create' %}?asset={{ object.pk }}" class="small">add</a></div>
+      <ul class="list-group list-group-flush">{% for d in documents %}<li class="list-group-item"><a href="{% url 'document_update' d.pk %}">{{ d.title }}</a>{% if d.file %} <a href="{{ d.file.url }}" target="_blank"><i class="bi bi-paperclip"></i></a>{% endif %}</li>
+        {% empty %}<li class="list-group-item text-muted small">None attached.</li>{% endfor %}</ul></div>
+  </div>
+  <div class="col-lg-8">
+    <div class="card mb-3"><div class="card-header">Record service / repair</div>
+      <form method="post" class="card-body row g-2">{% csrf_token %}
+        {% for e in form.non_field_errors %}<div class="alert alert-danger">{{ e }}</div>{% endfor %}
+        <div class="col-md-4"><label class="form-label small">Date</label>{{ form.date }}</div>
+        <div class="col-md-4"><label class="form-label small">Type</label>{{ form.kind }}</div>
+        <div class="col-md-4"><label class="form-label small">Cost ({{ currency }})</label>{{ form.cost }}</div>
+        <div class="col-md-8"><label class="form-label small">What was done</label>{{ form.description }}{% for e in form.description.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+        <div class="col-md-4"><label class="form-label small">Done by</label>{{ form.performed_by }}</div>
+        <div class="col-12 form-check ms-2">{{ form.record_expense }} <label class="form-check-label small" for="{{ form.record_expense.id_for_label }}">{{ form.record_expense.label }}</label></div>
+        <div class="col-12"><button class="btn btn-brand">Save</button></div>
+      </form></div>
+    <div class="card"><div class="card-header">History</div><table class="table table-sm mb-0">
+      {% for l in logs %}<tr><td>{{ l.date|date:"d M Y" }}</td><td><span class="badge text-bg-light border">{{ l.get_kind_display }}</span></td><td>{{ l.description }}<div class="small text-muted">{{ l.performed_by }}</div></td><td class="text-end num">{% if l.cost %}{{ currency }}{{ l.cost|floatformat:"2g" }}{% endif %}</td></tr>
+      {% empty %}<tr><td class="text-muted text-center py-3">No maintenance recorded yet.</td></tr>{% endfor %}</table></div>
+  </div>
+</div>
+{% endblock %}

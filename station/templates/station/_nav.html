@@ -1,0 +1,44 @@
+<ul class="nav flex-column" data-nav>
+  <li class="nav-item"><a class="nav-link" href="{% url 'dashboard' %}"><i class="bi bi-speedometer2"></i> Dashboard</a></li>
+  <li class="nav-item"><a class="nav-link" href="{% url 'about' %}"><i class="bi bi-geo-alt"></i> Our station</a></li>
+
+  <div class="section">Sales</div>
+  <li class="nav-item"><a class="nav-link" href="{% url 'sale_create' %}"><i class="bi bi-plus-circle"></i> New sale</a></li>
+  <li class="nav-item"><a class="nav-link" href="{% url 'sale_list' %}"><i class="bi bi-receipt"></i> All sales</a></li>
+  <li class="nav-item"><a class="nav-link" href="{% url 'customer_list' %}"><i class="bi bi-people"></i> Customers</a></li>
+
+  <div class="section">Inventory</div>
+  <li class="nav-item"><a class="nav-link" href="{% url 'stock' %}"><i class="bi bi-droplet-half"></i> Tanks &amp; stock</a></li>
+  <li class="nav-item"><a class="nav-link" href="{% url 'product_list' %}"><i class="bi bi-tags"></i> Products &amp; prices</a></li>
+
+  {% if is_manager %}
+  <div class="section">Ordering</div>
+  <li class="nav-item"><a class="nav-link" href="{% url 'availability' %}"><i class="bi bi-search"></i> Who can deliver?</a></li>
+  <li class="nav-item"><a class="nav-link" href="{% url 'company_list' %}"><i class="bi bi-buildings"></i> Fuel companies</a></li>
+  <li class="nav-item"><a class="nav-link" href="{% url 'order_list' %}"><i class="bi bi-cart-check"></i> Supply orders</a></li>
+  <li class="nav-item"><a class="nav-link" href="{% url 'bank_list' %}"><i class="bi bi-bank"></i> Bank accounts</a></li>
+  <li class="nav-item"><a class="nav-link" href="{% url 'purchase_list' %}"><i class="bi bi-truck"></i> Purchases</a></li>
+  <li class="nav-item"><a class="nav-link" href="{% url 'supplier_list' %}"><i class="bi bi-person-lines-fill"></i> Suppliers</a></li>
+
+  <div class="section">People</div>
+  <li class="nav-item"><a class="nav-link" href="{% url 'employee_list' %}"><i class="bi bi-person-badge"></i> Employees</a></li>
+  <li class="nav-item"><a class="nav-link" href="{% url 'attendance' %}"><i class="bi bi-clock-history"></i> Attendance</a></li>
+  <li class="nav-item"><a class="nav-link" href="{% url 'leave_list' %}"><i class="bi bi-calendar-x"></i> Leave</a></li>
+  <li class="nav-item"><a class="nav-link" href="{% url 'payroll' %}"><i class="bi bi-cash-stack"></i> Payroll</a></li>
+
+  <div class="section">Resources</div>
+  <li class="nav-item"><a class="nav-link" href="{% url 'resources' %}"><i class="bi bi-hdd-rack"></i> Overview</a></li>
+  <li class="nav-item"><a class="nav-link" href="{% url 'asset_list' %}"><i class="bi bi-tools"></i> Equipment</a></li>
+  <li class="nav-item"><a class="nav-link" href="{% url 'document_list' %}"><i class="bi bi-folder2-open"></i> Documents</a></li>
+
+  <div class="section">Finance &amp; AI</div>
+  <li class="nav-item"><a class="nav-link" href="{% url 'sales_report' 'day' %}"><i class="bi bi-bar-chart-line"></i> Sales report</a></li>
+  <li class="nav-item"><a class="nav-link" href="{% url 'report' %}"><i class="bi bi-file-earmark-text"></i> Custom report</a></li>
+  <li class="nav-item"><a class="nav-link" href="{% url 'expense_list' %}"><i class="bi bi-wallet2"></i> Expenses</a></li>
+  <li class="nav-item"><a class="nav-link" href="{% url 'insights' %}"><i class="bi bi-stars"></i> AI insights</a></li>
+  {% endif %}
+</ul>
+<hr class="border-secondary">
+<div class="who mb-2"><i class="bi bi-person-circle"></i> {{ user.get_username }}{% if is_manager %} · manager{% else %} · cashier{% endif %}</div>
+<a class="btn btn-sm btn-outline-light me-1" href="{% url 'password_change' %}">Password</a>
+<form method="post" action="{% url 'logout' %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-warning">Log out</button></form>
